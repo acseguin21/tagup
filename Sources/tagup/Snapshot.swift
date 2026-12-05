@@ -71,6 +71,9 @@ func runSnapshot(_ args: [String]) -> Never {
     sessions.mode = .sessions
     shot("dashboard-activity-sessions", DashboardView(store: store, router: sessions, settings: settings, actions: actions), size: dashSize)
 
+    shot("dialog-delete", DialogMock.delete, size: nil)
+    shot("dialog-offtask", DialogMock.offTask, size: nil)
+
     for p in 0..<3 {
         shot("welcome-\(p + 1)", WelcomeView(settings: settings, actions: actions, page: p), size: NSSize(width: 640, height: 540))
     }
