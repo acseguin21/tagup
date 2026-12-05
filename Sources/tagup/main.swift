@@ -155,7 +155,6 @@ func runHook(classifyOnly: Bool) -> Never {
                      summary: summary, session: ev.session, detail: parts.isEmpty ? nil : parts.joined(separator: "; "),
                      judged: d.classification.judged?.short)
     }
-    let what = d.category?.plain.lowercased() ?? "do this"
 
     switch d.mode {
     case .allow:
@@ -188,15 +187,15 @@ func runHook(classifyOnly: Bool) -> Never {
             exit(0)
         case .denied(let why):
             log("denied", why)
-            block("tagup: the user did not approve this with Touch ID (\(why)). Action: \(summary). "
-                + "Don't retry or look for another way to \(what); tell the user and wait.")
+            block("the user did not approve this with Touch ID (\(why)). Action: \(summary). "
+                + "Don't retry or look for another way to do it; tell the user and wait.")
         case .timedOut:
             log("timed-out")
-            block("tagup: no Touch ID answer within \(policy.promptTimeoutSeconds) s. Action: \(summary). "
+            block("no Touch ID answer within \(policy.promptTimeoutSeconds) s. Action: \(summary). "
                 + "Don't retry; tell the user you're waiting for their approval.")
         case .unavailable(let why):
             log("unavailable", why)
-            block("tagup: Touch ID isn't available (\(why)), so this can't be approved. Action: \(summary).")
+            block("Touch ID isn't available (\(why)), so this can't be approved. Action: \(summary).")
         }
     }
 }

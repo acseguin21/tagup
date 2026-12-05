@@ -31,14 +31,14 @@ public enum TouchID {
         if !allowPassword { ctx.localizedFallbackTitle = "" }
         var err: NSError?
         guard ctx.canEvaluatePolicy(policy, error: &err) else {
-            return .unavailable(err?.localizedDescription ?? "unknown reason")
+            return .unavailable(describe(err, or: "unknown reason"))
         }
         let sem = DispatchSemaphore(value: 0)
         let lock = NSLock()
         var result: AuthResult = .denied("no response")
         ctx.evaluatePolicy(policy, localizedReason: reason) { ok, e in
             lock.lock()
-            result = ok ? .approved : .denied(e?.localizedDescription ?? "authentication failed")
+            result = ok ? .approved : .denied(describe(e, or: "authentication failed"))
             lock.unlock()
             sem.signal()
         }
@@ -48,5 +48,12 @@ public enum TouchID {
         }
         lock.lock(); defer { lock.unlock() }
         return result
+    }
+
+    /// The system's error text without its closing period ("Authentication canceled"),
+    /// so it reads cleanly inside tagup's messages and log.
+    static func describe(_ error: Error?, or fallback: String) -> String {
+        guard let text = error?.localizedDescription, !text.isEmpty else { return fallback }
+        return text.hasSuffix(".") ? String(text.dropLast()) : text
     }
 }

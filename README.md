@@ -191,7 +191,7 @@ CLAUDE.md is guidance for the model, not something enforced. A hook runs outside
 <details>
 <summary><b>Does it work with <code>--dangerously-skip-permissions</code>?</b></summary>
 
-That flag skips Claude Code's own permission prompts. Claude Code still runs hooks in that mode (it reports the mode to hooks as `bypassPermissions`), and the managed hook can't be removed from user settings.
+Yes. That flag skips Claude Code's own permission prompts, but Claude Code still runs hooks in that mode (it reports the mode to hooks as `bypassPermissions`), so tagup's stops still apply. The managed hook can't be removed from user settings.
 </details>
 
 <details>
