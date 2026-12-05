@@ -2,6 +2,9 @@
 // pages to PNGs, in light and dark, for checking the design without clicking
 // through the app. Read-only: it shows the real log and policy (or made-up
 // ones with --demo, for the README), and saves nothing.
+//
+// Only in builds made with SNAPSHOTS=1 (scripts/screenshots.sh); release
+// builds leave it and the demo data out.
 
 #if canImport(TagupCore)
 import TagupCore
@@ -9,8 +12,10 @@ import TagupCore
 import AppKit
 import SwiftUI
 
+/// True while rendering snapshots (see MaybeScroll). Always false in release builds.
 var uiSnapshotMode = false
 
+#if TAGUP_SNAPSHOTS
 func runSnapshot(_ args: [String]) -> Never {
     uiSnapshotMode = true
     let demo = args.contains("--demo")
@@ -79,3 +84,4 @@ func runSnapshot(_ args: [String]) -> Never {
     }
     exit(0)
 }
+#endif

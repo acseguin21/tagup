@@ -1,5 +1,5 @@
-// tagup: choose where Claude has to stop and let you catch up,
-// and enforce it with Touch ID.
+// tagup: Touch ID approval for Claude Code. You choose the kinds of action
+// that need your fingerprint; the hook enforces it.
 //
 // As a Claude Code PreToolUse hook (`tagup hook`):
 //   exit 0 -> no decision; Claude Code's normal permission flow continues
@@ -13,7 +13,6 @@ import Foundation
 
 let version = "0.8.0"
 let installedBinary = "/usr/local/libexec/tagup.app/Contents/MacOS/tagup"
-let managedSettings = "/Library/Application Support/ClaudeCode/managed-settings.json"
 
 // MARK: - Tamper guards (before anything else)
 
@@ -39,6 +38,9 @@ if ProcessInfo.processInfo.environment.keys.contains(where: { $0.hasPrefix("DYLD
 
 func err(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
 
+/// The reason `tagup test` and the menu bar's test button show.
+let testPromptReason = "show you what a stop looks like\n\nThis is a test. Nothing will run."
+
 func block(_ msg: String) -> Never {
     err("tagup: " + msg)
     exit(2)  // fail closed
@@ -46,16 +48,16 @@ func block(_ msg: String) -> Never {
 
 func usage() {
     print("""
-    tagup \(version): choose where Claude has to stop and let you catch up.
+    tagup \(version): Touch ID approval for Claude Code.
 
     USAGE
       tagup configure              walk through where Claude should stop (Touch ID + admin)
       tagup configure --preset relaxed|balanced|strict [--set CATEGORY=MODE ...] [--grace N]
                       [--smart on|off] [--smart-timeout N] [--yes]
-      tagup smart-key              save an Anthropic API key for smart mode (read from stdin)
+      tagup smart-key              save an Anthropic API key for the AI check in your login keychain
       tagup menubar                the menu bar app: recent stops and a settings window
       tagup policy                 show the policy in effect
-      tagup status                 what's installed and protected
+      tagup status                 what's installed, any warnings, and when the hook last ran
       tagup log [-n N] [--system]  recent decisions (--system: from the macOS unified log)
       tagup check                  is Touch ID usable right now?
       tagup test                   show one Touch ID prompt
@@ -87,6 +89,7 @@ func describeSource(_ s: Policy.Source) -> String {
 // MARK: - hook
 
 func runHook(classifyOnly: Bool) -> Never {
+    if !classifyOnly { HookCheck.recordRun() }
     let ev = readHookEvent()
     let (policy, source) = Policy.load()
     if case .builtIn(let why) = source, why.contains("unreadable") { Audit.tamper(why) }
@@ -170,7 +173,7 @@ func runHook(classifyOnly: Bool) -> Never {
         }
         // Lets the menu bar icon pulse while the prompt is up. Carries no details.
         DistributedNotificationCenter.default().postNotificationName(
-            Notification.Name("dev.tagup.prompting"), object: nil, userInfo: nil, deliverImmediately: true)
+            Notification.Name(Identity.id + ".prompting"), object: nil, userInfo: nil, deliverImmediately: true)
         switch TouchID.ask(reason: reasonText(), allowPassword: policy.allowPasswordFallback,
                            timeout: policy.promptTimeoutSeconds) {
         case .approved:
@@ -198,9 +201,9 @@ func runHook(classifyOnly: Bool) -> Never {
     }
 }
 
-// MARK: - smart mode key
+// MARK: - AI check key
 
-/// Saves the API key smart mode uses to ~/.config/tagup/anthropic-key (0600).
+/// Saves the AI check's API key in the login keychain.
 /// Paste it at the prompt (not echoed) or pipe it in.
 func smartKey() -> Never {
     var key: String
@@ -211,7 +214,7 @@ func smartKey() -> Never {
         key = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
     }
     do { try Judge.saveKey(key) } catch { err("\(error.localizedDescription)"); exit(1) }
-    print("saved to \(Judge.keyPath) (only you can read it). Turn smart mode on with: tagup configure --smart on")
+    print("Saved in your login keychain. Turn the AI check on with: tagup configure --smart on")
     exit(0)
 }
 
@@ -222,7 +225,7 @@ func printPolicy(_ p: Policy, _ source: Policy.Source) {
     if let preset = p.preset { print("Preset: \(preset)") }
     print("Grace window: \(p.defaultGraceSeconds) s   Prompt timeout: \(p.promptTimeoutSeconds) s   "
         + "Password fallback: \(p.allowPasswordFallback ? "ON (weaker)" : "off")")
-    print("Smart mode: " + (p.smart.enabled
+    print("AI check: " + (p.smart.enabled
         ? "on (\(p.smart.model), \(p.smart.timeoutSeconds) s cap, \(Judge.apiKey() == nil ? "NO API KEY: run tagup smart-key" : "key found"))"
         : "off"))
     print("")
@@ -250,6 +253,13 @@ func shell(_ args: [String]) -> (Int32, String) {
     return (p.terminationStatus, String(decoding: out, as: UTF8.self))
 }
 
+func ago(_ date: Date) -> String {
+    if Date().timeIntervalSince(date) < 60 { return "within the last minute" }
+    let f = RelativeDateTimeFormatter()
+    f.unitsStyle = .full
+    return f.localizedString(for: date, relativeTo: Date())
+}
+
 func status() {
     let fm = FileManager.default
     print("tagup \(version)\n")
@@ -257,24 +267,38 @@ func status() {
     func ownerRoot(_ path: String) -> Bool {
         ((try? fm.attributesOfItem(atPath: path))?[.ownerAccountID] as? NSNumber)?.intValue == 0
     }
-    let binOK = fm.fileExists(atPath: installedBinary)
+    func row(_ label: String, _ value: String) {
+        print(label.padding(toLength: 17, withPad: " ", startingAt: 0) + value)
+    }
     var signing = "not installed"
-    if binOK {
+    if fm.fileExists(atPath: installedBinary) {
         let (_, out) = shell(["/usr/bin/codesign", "-dv", installedBinary])
         signing = out.contains("runtime") ? "hardened runtime" : "NOT hardened"
         signing += ownerRoot(installedBinary) ? ", root-owned" : ", NOT root-owned"
     }
-    print("Gate binary      \(installedBinary): \(signing)")
+    row("Gate binary", "\(installedBinary): \(signing)")
 
-    var hook = "not found"
-    if let text = try? String(contentsOfFile: managedSettings, encoding: .utf8) {
-        hook = text.contains("tagup") ? "installed" : "managed settings exist but no tagup hook"
-        hook += ownerRoot(managedSettings) ? ", root-owned" : ", NOT root-owned"
+    let claude = HookCheck.claudeVersion()
+    let check = HookCheck.current(claudeVersion: claude)
+    switch check.install {
+    case .managed:
+        row("Claude Code hook", "in managed settings"
+            + (ownerRoot(HookCheck.managedSettingsPath) ? ", root-owned" : ", NOT root-owned")
+            + (check.failsClosed ? ", blocks if the hook fails" : ""))
+    case .userSettings:
+        row("Claude Code hook", "in your user settings only (\(HookCheck.userSettingsPath))")
+    case .missing:
+        row("Claude Code hook", "not installed. Run ./install.sh")
     }
-    print("Claude Code hook \(hook)")
+    row("Last hook run", HookCheck.lastRun().map(ago) ?? "not yet")
+    row("Claude Code", claude.flatMap(HookCheck.version(from:)) ?? "no claude command found")
 
     let (ok, why) = TouchID.available()
-    print("Touch ID         \(ok ? "available" : "NOT available (\(why ?? "?"))")")
+    row("Touch ID", ok ? "available" : "NOT available (\(why ?? "?"))")
+    if !check.warnings.isEmpty {
+        print("\nWarnings")
+        for w in check.warnings { print("  - \(w)") }
+    }
     print("")
     let (p, src) = Policy.load()
     printPolicy(p, src)
@@ -377,7 +401,7 @@ func configure(_ args: [String]) {
 
     if !nonInteractive {
         print("""
-        Where should Claude stop and let you catch up?
+        Which actions should need your fingerprint?
 
         Pick a starting point:
           1) relaxed   \(Preset.relaxed.plain)
@@ -408,7 +432,7 @@ func configure(_ args: [String]) {
         if let n = Int(g), n >= 0 { policy.defaultGraceSeconds = n }
         let sm = ask("""
 
-        Smart mode: a fast AI model reads browser and desktop actions and anything about to
+        AI check: a fast Claude model reads browser and desktop actions and anything about to
         prompt, writes a one-line summary, and can add a stop the rules missed (never remove one).
         Needs an Anthropic API key (tagup smart-key); adds about a second to those actions.
         Turn it on? [\(policy.smart.enabled ? "Y/n" : "y/N")]:
@@ -466,7 +490,9 @@ case "hook": runHook(classifyOnly: false)
 case "classify": runHook(classifyOnly: true)
 case "smart-key": smartKey()
 case "menubar": runMenuBar()
+#if TAGUP_SNAPSHOTS
 case "ui-snapshot": runSnapshot(args)
+#endif
 case "configure": configure(args)
 case "policy": let (p, s) = Policy.load(); printPolicy(p, s)
 case "status": status()
@@ -476,12 +502,15 @@ case "check":
     print(ok ? "Touch ID: available" : "Touch ID: NOT available (\(why ?? "?"))")
     exit(ok ? 0 : 1)
 case "test":
-    switch TouchID.ask(reason: "show you what a stop looks like\n\n⚾ tag up · this is only a test", allowPassword: false, timeout: 30) {
+    switch TouchID.ask(reason: testPromptReason, allowPassword: false, timeout: 30) {
     case .approved: print("approved"); exit(0)
     case .denied(let w): print("denied: \(w)"); exit(1)
     case .timedOut: print("denied: no answer within 30 seconds"); exit(1)
     case .unavailable(let w): print("unavailable: \(w)"); exit(1)
     }
+case "warnings":
+    // Used by install.sh once the hook is in place.
+    for w in HookCheck.current(claudeVersion: HookCheck.claudeVersion()).warnings { print(w) }
 case "preset-json":
     // Used by install.sh to write a starting policy.
     guard let name = args.first, let p = Preset(rawValue: name), let data = try? Policy.preset(p).encoded()

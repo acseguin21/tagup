@@ -50,7 +50,7 @@ struct LogItem: Identifiable, Hashable {
 
 extension Notification.Name {
     /// Posted by `tagup hook` just before it shows a Touch ID prompt.
-    static let tagupPrompting = Notification.Name("dev.tagup.prompting")
+    static let tagupPrompting = Notification.Name(Identity.id + ".prompting")
 }
 
 final class TagupStore: ObservableObject {
@@ -59,7 +59,8 @@ final class TagupStore: ObservableObject {
     @Published private(set) var items: [LogItem] = []
     @Published private(set) var policy: Policy
     @Published private(set) var source: Policy.Source
-    @Published private(set) var hooked = false
+    /// Whether Claude Code will run the hook, and anything that needs attention.
+    @Published private(set) var hook: HookCheck
     @Published private(set) var pending = false
     /// When the latest held or blocked action was logged (drives the red flash).
     @Published private(set) var lastAlert: Date?
@@ -70,12 +71,27 @@ final class TagupStore: ObservableObject {
     private var stamp: (Date, Int)?
     private var timer: Timer?
     private var pendingTimeout: DispatchWorkItem?
-    private let queue = DispatchQueue(label: "dev.tagup.store")
+    private let queue = DispatchQueue(label: Identity.id + ".store")
+    /// `claude --version`, looked up once in the background because it takes a moment.
+    private var claudeVersion: String?
+
+    var hooked: Bool { hook.isInstalled }
+    /// Installed, with nothing that needs attention.
+    var guarding: Bool { hook.isInstalled && hook.warnings.isEmpty }
 
     private init() {
         (policy, source) = Policy.load()
-        hooked = Self.hookInstalled()
+        hook = HookCheck.current()
         reloadLog(announce: false)
+        queue.async {
+            let v = HookCheck.claudeVersion()
+            DispatchQueue.main.async {
+                self.claudeVersion = v
+                if self.stamp?.0 == .distantFuture { return }   // demo data
+                self.hook = HookCheck.current(claudeVersion: v)
+                self.onStateChange?()
+            }
+        }
     }
 
     func start() {
@@ -87,10 +103,11 @@ final class TagupStore: ObservableObject {
     /// Re-reads the policy and hook state (cheap; done when the panel opens).
     func reloadPolicy() {
         (policy, source) = Policy.load()
-        hooked = Self.hookInstalled()
+        hook = HookCheck.current(claudeVersion: claudeVersion)
         onStateChange?()
     }
 
+    #if TAGUP_SNAPSHOTS
     /// Replaces the log and policy with made-up data, for README screenshots.
     func loadDemo(_ demo: [LogItem], policy p: Policy) {
         timer?.invalidate()
@@ -98,8 +115,9 @@ final class TagupStore: ObservableObject {
         items = demo
         policy = p
         source = .system
-        hooked = true
+        hook = HookCheck(install: .managed, failsClosed: true, warnings: [])
     }
+    #endif
 
     func refreshAll() {
         reloadPolicy()
@@ -158,13 +176,6 @@ final class TagupStore: ObservableObject {
             }
         }
         return out
-    }
-
-    static func hookInstalled() -> Bool {
-        let user = NSString(string: "~/.claude/settings.json").expandingTildeInPath
-        return [managedSettings, user].contains {
-            (try? String(contentsOfFile: $0, encoding: .utf8))?.contains("tagup hook") ?? false
-        }
     }
 
     // MARK: Derived

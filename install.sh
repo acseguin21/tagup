@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install tagup: choose where Claude has to stop and let you catch up.
+# Install tagup: Touch ID approval for Claude Code.
 #
 #   ./install.sh                     system install (recommended): root-owned binary, policy and
 #                                    Claude Code managed hook. Needs your admin password.
@@ -68,19 +68,8 @@ fi
 $SUDO ln -sf "$BIN_DST" "$LINK"
 echo "    app      -> $APP_DST  (command: $LINK)"
 
-# 2. Policy: keep an existing one unless a preset was asked for. Carry over a
-#    policy from the project's earlier name (claude-checkpoint), renaming its modes.
-if [ "$MODE" = system ]; then OLD_POLICY="/Library/Application Support/ClaudeCheckpoint/policy.json"
-else OLD_POLICY="$HOME/.config/claude-checkpoint/policy.json"; fi
-if [ -z "$PRESET" ] && ! $SUDO test -f "$POLICY" && $SUDO test -f "$OLD_POLICY"; then
-  $SUDO cat "$OLD_POLICY" | sed -e 's/"checkpoint-every-time"/"touch-always"/g' -e 's/"checkpoint"/"touch"/g' > "$TMP/policy.json"
-  if [ "$MODE" = system ]; then
-    sudo install -o root -g wheel -m 644 "$TMP/policy.json" "$POLICY"
-  else
-    install -m 600 "$TMP/policy.json" "$POLICY"
-  fi
-  echo "    policy   -> $POLICY  (carried over from claude-checkpoint)"
-elif [ -n "$PRESET" ] || ! $SUDO test -f "$POLICY"; then
+# 2. Policy: keep an existing one unless a preset was asked for.
+if [ -n "$PRESET" ] || ! $SUDO test -f "$POLICY"; then
   "$BIN_SRC" preset-json "${PRESET:-balanced}" > "$TMP/policy.json"
   if $SUDO test -f "$POLICY"; then $SUDO cp -p "$POLICY" "$POLICY.bak.$(date +%Y%m%d%H%M%S)"; fi
   if [ "$MODE" = system ]; then
@@ -94,7 +83,7 @@ else
 fi
 
 # 3. Claude Code hook. Every tool call goes to the gate; the policy decides what stops.
-#    Replaces any earlier claude-touchid-gate / claude-checkpoint / tagup entry.
+#    Replaces an earlier tagup entry, if there is one.
 osascript -l JavaScript "$HERE/scripts/merge-settings.js" "$SETTINGS" add "$BIN_DST hook" '.*' > "$TMP/settings.json"
 if $SUDO test -f "$SETTINGS"; then
   BACKUP="$SETTINGS.bak.$(date +%Y%m%d%H%M%S)"
@@ -107,12 +96,16 @@ else
   install -m 600 "$TMP/settings.json" "$SETTINGS"
 fi
 echo "    hook     -> $SETTINGS"
+# Things a settings file can't show: a configuration profile that takes over
+# from it, or a Claude Code too old to block when the hook fails.
+"$BIN_DST" warnings | while IFS= read -r w; do echo "    warning  -> $w"; done
 
 # 4. Menu bar app, started at login for you (not root). Quitting it never turns
 #    protection off: the hook above is what stops Claude.
-AGENT="$HOME/Library/LaunchAgents/dev.tagup.menubar.plist"
+LABEL=io.github.acseguin21.tagup.menubar
+AGENT="$HOME/Library/LaunchAgents/$LABEL.plist"
 GUI="gui/$(id -u)"
-launchctl bootout "$GUI/dev.tagup.menubar" 2>/dev/null || true
+launchctl bootout "$GUI/$LABEL" 2>/dev/null || true
 if [ "$MENUBAR" = 1 ]; then
   mkdir -p "$(dirname "$AGENT")"
   cat > "$AGENT" <<PLIST
@@ -120,7 +113,7 @@ if [ "$MENUBAR" = 1 ]; then
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>dev.tagup.menubar</string>
+  <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key><array><string>$BIN_DST</string><string>menubar</string></array>
   <key>RunAtLoad</key><true/>
   <key>ProcessType</key><string>Interactive</string>
@@ -134,16 +127,7 @@ elif [ -f "$AGENT" ]; then
   echo "    menu bar -> login item removed (--no-menubar)"
 fi
 
-# Binaries from the project's earlier names stay in place on purpose: Claude Code
-# sessions that started before this install still call them until they restart.
-# `./uninstall.sh --legacy` removes them once everything has restarted.
-for old in claude-touchid-gate claude-checkpoint tagup; do
-  if [ -f "/usr/local/libexec/$old" ]; then
-    echo "    note     -> old $old left for running sessions; remove later with ./uninstall.sh --legacy"
-  fi
-done
-
 echo
 echo "Done. Quit and reopen Claude (and any Claude Code terminals) so they load the new hook."
-echo "Then:  tagup status      see what's protected"
-echo "       tagup configure   choose where Claude stops (or use the menu bar icon)"
+echo "Then run any command in Claude Code, and check that 'tagup status' shows a recent hook run."
+echo "Change what stops any time with 'tagup configure' or the menu bar icon."

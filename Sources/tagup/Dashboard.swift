@@ -68,8 +68,9 @@ struct DashboardView: View {
             Spacer()
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    if store.hooked { LiveDot() } else { Circle().fill(Theme.held).frame(width: 7, height: 7) }
-                    Text(store.hooked ? "Guarding" : "Hook not installed").font(.system(size: 11, weight: .medium))
+                    if store.guarding { LiveDot() } else { Circle().fill(Theme.held).frame(width: 7, height: 7) }
+                    Text(store.guarding ? "Guarding" : (store.hooked ? "Check the hook setup" : "Hook not installed"))
+                        .font(.system(size: 11, weight: .medium))
                 }
                 Text("\((store.policy.preset ?? "custom").capitalized) · \(store.sourceLabel)")
                     .font(.system(size: 10.5)).foregroundStyle(.secondary)

@@ -183,7 +183,7 @@ public struct Policy: Codable, Equatable {
     }
 
     /// Switches to a preset's stops and grace window, keeping the user's own
-    /// settings: custom rules, smart mode, password fallback and prompt timeout.
+    /// settings: custom rules, the AI check, password fallback and prompt timeout.
     public func switching(to p: Preset) -> Policy {
         var next = Policy.preset(p)
         next.customRules = customRules

@@ -46,39 +46,28 @@ public struct JudgeResult: Equatable {
 /// - Nothing is sent unless the user turned it on and gave it a key.
 public enum Judge {
 
-    /// ~/.config/tagup/anthropic-key (0600), else ANTHROPIC_API_KEY.
-    public static var keyPath: String {
-        NSString(string: "~/.config/tagup/anthropic-key").expandingTildeInPath
-    }
+    /// The login-keychain account that holds the API key (service: `Identity.id`).
+    static let keyAccount = "anthropic-api-key"
 
+    /// From the login keychain, else ANTHROPIC_API_KEY.
     public static func apiKey() -> String? {
-        let fm = FileManager.default
-        if let attrs = try? fm.attributesOfItem(atPath: keyPath),
-           (attrs[.ownerAccountID] as? NSNumber)?.uint32Value == getuid(),
-           let perms = attrs[.posixPermissions] as? NSNumber, perms.intValue & 0o077 == 0,
-           let k = try? String(contentsOfFile: keyPath, encoding: .utf8) {
-            let key = k.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !key.isEmpty { return key }
-        }
+        if let key = Keychain.read(account: keyAccount) { return key }
         if let env = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"], !env.isEmpty { return env }
         return nil
     }
 
-    /// Checks and saves a pasted key (trimmed; must look like an Anthropic key).
+    /// Checks a pasted key (trimmed; must look like an Anthropic key) and saves
+    /// it in the login keychain.
     public static func saveKey(_ raw: String) throws {
         let key = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard key.hasPrefix("sk-ant-") else {
+        guard key.hasPrefix("sk-ant-"), Keychain.isPlainToken(key) else {
             throw NSError(domain: "tagup", code: 2, userInfo: [NSLocalizedDescriptionKey:
                 "that doesn't look like an Anthropic API key (sk-ant-…)"])
         }
-        let dir = (keyPath as NSString).deletingLastPathComponent
-        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true,
-                                                attributes: [.posixPermissions: 0o700])
-        guard FileManager.default.createFile(atPath: keyPath, contents: Data(key.utf8),
-                                             attributes: [.posixPermissions: 0o600]) else {
-            throw NSError(domain: "tagup", code: 1, userInfo: [NSLocalizedDescriptionKey: "couldn't write \(keyPath)"])
+        guard Keychain.save(key, account: keyAccount) else {
+            throw NSError(domain: "tagup", code: 1, userInfo: [NSLocalizedDescriptionKey:
+                "couldn't save the key in your login keychain"])
         }
-        _ = chmod(keyPath, 0o600)
     }
 
     /// Whether a call is worth judging: anything that's about to prompt (for the
@@ -102,8 +91,9 @@ public enum Judge {
 
     Reply with JSON:
     - risk: "money" if it buys, pays, refunds, returns an order, subscribes, cancels a paid plan, \
-    tips, donates or moves money; "send" if it sends, posts, publishes or invites anyone outside \
-    the agent's own machine; "irreversible" if it deletes data or changes production systems in a \
+    tips, donates or moves money; "send" if it sends a message, email, chat post, comment or invitation \
+    that people will read (pushing code, uploading files and other data transfers are not "send"); \
+    "irreversible" if it deletes data or changes production systems in a \
     way that can't be undone; otherwise "none". When unsure between none and a risk, pick the risk. \
     Only the action itself counts: reading, finding, screenshotting, scrolling or opening a page \
     is "none" even on a checkout or payment page; clicking, typing or submitting there is not.

@@ -295,8 +295,14 @@ struct SettingsTabView: View {
                     }
 
                     SettingsCard(symbol: "desktopcomputer", title: "This Mac", subtitle: nil) {
-                        row("Claude Code hook", store.hooked ? "Installed" : "Not installed. Run ./install.sh",
-                            ok: store.hooked)
+                        row("Claude Code hook", hookText, ok: store.guarding)
+                        row("Last hook run", HookCheck.lastRun().map { $0.formatted(.relative(presentation: .named)) }
+                            ?? "Not yet", ok: true)
+                        ForEach(store.hook.warnings, id: \.self) { w in
+                            Label(w, systemImage: "exclamationmark.triangle.fill")
+                                .font(.system(size: 11.5)).foregroundStyle(Theme.held)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         row("Policy in effect", store.sourceLabel, ok: true)
                         row("Policy file", store.source == .user ? Policy.userPath : Policy.systemPath, ok: true, mono: true)
                         row("Version", tagupVersion, ok: true)
@@ -304,7 +310,7 @@ struct SettingsTabView: View {
                             Button("Show decision log in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Audit.file]) }
                             Button("Show welcome again") { actions.showWelcome() }
                         }
-                        Text("Every decision is also in the macOS unified log (subsystem “tagup”), which Claude can't edit.")
+                        Text("Every decision is also in the macOS unified log (subsystem \(Audit.subsystem)), which Claude can't edit.")
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }
@@ -313,6 +319,14 @@ struct SettingsTabView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             SaveBar(model: model)
+        }
+    }
+
+    private var hookText: String {
+        switch store.hook.install {
+        case .managed: return "Installed in managed settings"
+        case .userSettings: return "In your user settings only"
+        case .missing: return "Not installed. Run ./install.sh"
         }
     }
 

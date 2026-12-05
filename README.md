@@ -1,27 +1,17 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="tagup" width="300">
+  <img src="assets/logo.svg" alt="tagup" width="280">
 </p>
 
 <h3 align="center">Touch ID approval for Claude Code on macOS</h3>
 
-<p align="center">Make Claude Code stop and ask for your fingerprint before it pushes, deletes files, runs terraform, reads your <code>.env</code>, sends a message or drives your browser.</p>
-
 <p align="center">
-  <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-6B5CFF?logo=apple&logoColor=white&labelColor=4A38DB">
-  <img alt="Swift 5.9" src="https://img.shields.io/badge/Swift-5.9-6B5CFF?logo=swift&logoColor=white&labelColor=4A38DB">
-  <img alt="Claude Code PreToolUse hook" src="https://img.shields.io/badge/Claude%20Code-PreToolUse%20hook-6B5CFF?labelColor=4A38DB">
+  <a href="https://github.com/acseguin21/tagup/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/acseguin21/tagup/ci.yml?branch=main&label=CI&color=6B5CFF&labelColor=4A38DB"></a>
+  <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-6B5CFF?labelColor=4A38DB">
+  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-6B5CFF?labelColor=4A38DB">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-6B5CFF?labelColor=4A38DB">
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/panel-dark.png" alt="The tagup menu bar panel: guarding status, today's approved, held and blocked stops, and the latest actions Claude asked for" width="348">
-</p>
-
----
-
-In baseball you **tag up**: touch the base before you advance. `tagup` makes Claude Code do the same. Before a push, an `rm -rf`, a deploy, an email or a desktop takeover, Claude stops and your Mac asks for your fingerprint. No touch, no action.
-
-It also catches the **quiet changes** that are easy to miss in a long session: reading secrets, editing files outside the project, changing your shell startup or Claude's own settings, sending data off your Mac, and actions that don't match what you asked for.
+tagup is a Claude Code hook that asks for your fingerprint before the kinds of action you choose: pushing code, deleting files, deploying, reading secrets, sending messages, or controlling your browser or desktop. Everything else runs as normal.
 
 <p align="center">
   <picture>
@@ -30,87 +20,37 @@ It also catches the **quiet changes** that are easy to miss in a long session: r
   </picture>
 </p>
 
-The real command is always shown. The 💬 line is Claude's own description, so read it as Claude's claim. The 🔢 line is tagup's own count of what's about to change: files and bytes for a delete, uncommitted files for a `reset --hard`, rows for a `DELETE` with no `WHERE`, recipients for a message, commits for a push.
+The dialog shows the exact command, Claude's own description of it (marked as Claude's), and tagup's count of what will change: files and bytes for a delete, uncommitted files for a `reset --hard`, rows for a `DELETE` with no `WHERE`, recipients for a message, commits for a push.
 
-## ✨ Why tagup
+## How it works
 
-- **🎯 You choose the stops.** 18 kinds of action, three presets, four modes. Not a wall of prompts.
-- **👆 A finger, not a click.** Biometrics only by default, so someone who knows your password, or is driving your screen remotely, can't approve.
-- **🔒 Hard to switch off quietly.** The binary, policy and hook are root-owned and live in Claude Code's managed settings, where user settings and `disableAllHooks` can't remove them.
-- **🔢 Shows how much.** Counts what will be deleted, thrown away, sent or overwritten before you approve.
-- **🎯 Notices when Claude drifts.** With the optional AI check, tagup compares the action with your last request and stops it if they don't match.
-- **📊 A record you can read.** A menu bar app with a searchable activity timeline, plus every decision in the macOS unified log.
+- **A managed hook.** Claude Code runs `tagup hook` before every tool call. tagup checks the action against your policy, then lets it through, asks for Touch ID, or blocks it. It never approves anything itself, so Claude Code's own permission prompts still apply.
+- **Root-owned.** The binary, policy and hook entry are owned by root, and the hook lives in Claude Code's managed settings, where user and project settings (including `disableAllHooks`) can't remove it.
+- **Fails closed.** If the hook crashes or times out, Claude Code blocks the action (Claude Code 2.1.295 and later). An unreadable policy is treated as strict.
+- **Biometrics only.** A password can't approve a stop unless you turn on the fallback.
+- **Local.** The hook is one binary that runs per tool call: no daemon, and no network access unless you turn on the AI check. Decisions go to the macOS unified log and a local log file. The menu bar app is optional and only shows what happened.
 
-## 📸 The app
+## Install
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/activity-dark.png">
-    <img src="docs/screenshots/activity-light.png" alt="tagup Activity tab: stops by day, top categories, and a searchable timeline of every action tagup stopped" width="820">
-  </picture>
-</p>
-
-<p align="center"><b>Activity:</b> every time tagup stepped in, and why. Filter by outcome, category or Claude session, search, and export to CSV or JSON.</p>
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/rules-dark.png" alt="tagup Rules tab: presets and an Allow, Touch, Always or Deny control for each kind of action"></td>
-    <td width="50%"><img src="docs/screenshots/activity-detail-light.png" alt="tagup activity detail: when, category, rule, tool and Claude session for one stop"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Rules:</b> pick a preset, then fine-tune each kind of action</td>
-    <td align="center"><b>Details:</b> what Claude tried, which rule caught it, and the session</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/sessions-dark.png" alt="tagup activity grouped by Claude session"></td>
-    <td width="50%"><img src="docs/screenshots/welcome-light.png" alt="tagup first-run welcome: choosing Relaxed, Balanced or Strict"></td>
-  </tr>
-  <tr>
-    <td align="center"><b>Sessions:</b> see each Claude session's stops together</td>
-    <td align="center"><b>Welcome:</b> pick how strict tagup is in one click</td>
-  </tr>
-</table>
-
-The pills at the top of the panel are shortcuts: switch preset, turn the AI check on or off, show the policy file, or jump to the macOS privacy settings for a **hard lock** (turn Claude off under Accessibility, Screen Recording or Automation and macOS blocks it even without tagup).
-
-## 🔥 Been burned?
-
-If an agent has done one of these to you, this is the stop to turn on.
-
-| It happened | Turn on | What changes |
-|---|---|---|
-| Deleted your files (`rm -rf`, `git clean`, `reset --hard`) | `destructive_shell=touch-always` | Every destructive command waits for your finger, with a count of what it deletes |
-| Committed or pushed without asking | `git_push=touch-always` | No push, force push included, without a touch |
-| Ran `terraform destroy` or `kubectl delete` against prod | `deploy=touch-always`, plus a `deny` rule for `terraform destroy` | Deploys wait for you; the rule makes destroy impossible from Claude |
-| Read or leaked your API keys | `secrets=touch-always`, `data_leaving=touch-always` | Reading `.env`, SSH or cloud keys, and any upload or POST, wait for you |
-| Edited your `.zshrc`, launch agents or Claude settings | `system=touch`, `claude_setup=touch-always` | Changes to how your Mac or Claude starts up wait for you |
-| Sent an email, posted a message or sent an invite | `send_message=touch-always` | You see who it's going to, and how many people, before it goes |
-| Made a repo public or shared a file | `sharing=touch-always` | Visibility and permission changes wait for you |
-| Clicked around a website or your desktop | `browser=touch`, `computer_use=touch` | One touch before it takes control, then a short grace window |
-
-```bash
-tagup configure --set git_push=touch-always --set destructive_shell=touch-always
-```
-
-## 🚀 Install
-
-macOS 13+, Touch ID (built in or on a Magic Keyboard), Xcode Command Line Tools.
+Requires macOS 13 or later, Touch ID (built in or on a Magic Keyboard), Claude Code 2.1.295 or later, and a Swift 6 toolchain (Xcode 16 or later, or its Command Line Tools).
 
 ```bash
 git clone https://github.com/acseguin21/tagup.git && cd tagup
 ./install.sh                  # balanced preset; --preset relaxed|strict to change
 ```
 
-The installer asks for your admin password once, so it can make the hook and policy root-owned. It also starts the menu bar app at login (`--no-menubar` to skip). Quit and reopen Claude so new sessions pick up the hook, then:
+The installer builds tagup from source and asks for your admin password once, to install the hook and policy as root. It also starts the menu bar app at login (`--no-menubar` to skip). Restart Claude Code so new sessions load the hook, run any command in it, then check:
 
 ```bash
-tagup status    # what's protected
-tagup test      # see what a stop looks like
+tagup status    # install state, warnings, and when the hook last ran
+tagup test      # show a sample Touch ID prompt
 ```
 
-## 🎛️ Pick your stops
+If your organization manages Claude Code with a configuration profile or server-managed settings, Claude Code may ignore `managed-settings.json`. `tagup status` warns about a profile; for server-managed settings, run `/status` in Claude Code to see which managed source it uses.
 
-Use the menu bar app (**Rules** tab), or the CLI:
+## Choose what stops
+
+Use the menu bar app's **Rules** tab, or the CLI:
 
 ```bash
 tagup configure                                   # guided
@@ -121,62 +61,52 @@ tagup configure --set money=deny --set install=allow --grace 120
 | Preset | Stops before |
 |---|---|
 | `relaxed` | desktop and browser control, git pushes, GitHub writes, data leaving your Mac, changes to Claude's own setup |
-| `balanced` | relaxed, plus destructive commands, deploys, installs, messages, money, secrets, sharing, databases, system files, files outside the project and your accounts' data |
-| `strict` | all of it, every time, no grace window |
+| `balanced` | everything in relaxed, plus destructive commands, deploys, installs, messages, money, secrets, sharing, databases, system files, files outside the project and your accounts' data |
+| `strict` | all of the above, every time, with no grace window |
 
 | Mode | Meaning |
 |---|---|
-| `allow` | Let it through; Claude Code's own permission prompts still apply |
-| `touch` | Touch ID, then a grace window (default 5 min) for that kind of action in that session |
+| `allow` | No stop. Claude Code's own permission prompts still apply. |
+| `touch` | Touch ID, then a grace window (5 minutes by default) for that kind of action in that session |
 | `touch-always` | Touch ID every time |
-| `deny` | Never |
+| `deny` | Always blocked |
 
 <details>
-<summary><b>All 18 kinds of action</b></summary>
-
-**Big moves**
+<summary><b>All 18 categories</b></summary>
 
 | Category | Covers |
 |---|---|
 | `computer_use` | Desktop control (screenshots, clicks, typing) |
 | `browser` | Claude in Chrome and the built-in browser |
-| `git_push` | Any shell command that pushes with git |
+| `git_push` | Shell commands that push with git |
 | `github_write` | `gh pr create/merge`, releases, repo and issue edits, `gh api` writes, GitHub MCP writes |
 | `destructive_shell` | `rm -r/-f`, `reset --hard`, force push, `git clean -f`, `sudo`, `dd`, disk erase, `DROP TABLE`, `find -delete` |
-| `deploy` | `terraform apply`, `kubectl apply/delete`, `helm`, `aws`/`gcloud`/`az` writes, publish, `docker push` |
+| `deploy` | `terraform apply`, `kubectl apply/delete`, `helm`, `aws`/`gcloud`/`az` writes, publishing, `docker push` |
 | `install` | `brew install`, global `npm`, `pip install`, `curl … \| sh`, `.pkg` installers |
 | `send_message` | Sending email, posting messages, creating or changing calendar events |
-| `money` | Write actions on banking, payments, budgeting and trading tools, and browser actions on checkout, payment and refund pages; reads pass |
-
-**Quiet changes**
-
-| Category | Covers |
-|---|---|
+| `money` | Write actions in banking, payments, budgeting and trading tools, and browser actions on checkout, payment and refund pages |
 | `secrets` | Reading or changing `.env`, SSH and cloud keys, tokens, keychain items |
-| `outside_project` | Writing files outside the git repo (or folder) Claude is working in |
+| `outside_project` | Writing files outside the git repository (or folder) Claude is working in |
 | `system` | Shell profiles, launch agents, cron, `defaults write`, `/etc` |
 | `claude_setup` | Claude's settings, hooks, MCP servers, `CLAUDE.md`, memory, and tagup's own policy |
 | `database` | Migrations, `DROP`, `DELETE` or `UPDATE` without `WHERE`, production databases |
 | `account_data` | Changing or deleting data in connected apps (Drive, calendar, mail, docs) |
-| `sharing` | Repo visibility, link sharing, open permissions, tunnels |
+| `sharing` | Repository visibility, link sharing, open permissions, tunnels |
 | `data_leaving` | Uploads, POSTs, paste sites, `scp` and `rsync` to other hosts |
-| `off_task` | Doesn't match what you asked for (needs the AI check) |
+| `off_task` | Actions that don't match what you asked for (needs the AI check) |
 
-When an action matches several categories, the strictest wins. Custom rules match on tool name and command:
+When an action matches several categories, the strictest applies. Custom rules match on tool name and command:
 
 ```json
 "customRules": [
-  { "name": "no-prod-db", "tool": "^Bash$", "command": "psql.*prod", "mode": "deny" },
-  { "name": "no-destroy", "tool": "^Bash$", "command": "terraform\\s+destroy", "mode": "deny" }
+  { "name": "no-prod-db", "tool": "^Bash$", "command": "psql.*prod", "mode": "deny" }
 ]
 ```
 </details>
 
-## 🤖 AI check (optional)
+## AI check (optional)
 
-Fixed rules are predictable, but they miss things: a "Confirm" button on a page that never says "refund", or a checkout reached by clicking links. The AI check adds a fast Claude model that reads browser and desktop actions, and anything about to stop. It writes the dialog's one-line summary and can add a stop the rules missed.
-
-It also checks **intent**: it reads your latest request to Claude and flags an action that doesn't match it.
+Rules are predictable but literal. With the AI check on, a small Claude model (Claude Haiku 5.5 by default) looks at browser and desktop actions and at anything a rule has already flagged. It writes the dialog's one-line summary, can add a stop the rules didn't, and compares the action with your latest request to Claude.
 
 <p align="center">
   <picture>
@@ -185,129 +115,121 @@ It also checks **intent**: it reads your latest request to Claude and flags an a
   </picture>
 </p>
 
-**It can only make tagup stricter.** The AI can add a stop. It can't remove one, shorten one or approve anything. Web pages can contain text written to trick an AI, so this matters: if a page convinces the model "this is harmless", the rules still apply exactly as before. If the model is slow (over 4 s by default), unreachable or has no key, tagup falls back to the rules alone.
+It can only make tagup stricter: it can add a stop, but never remove or shorten one, and it never approves anything. Text on a web page that tries to talk the model into "this is harmless" changes nothing, because the rules still apply. If the model is slow (over 4 seconds by default), unreachable or has no key, tagup uses the rules alone.
 
 ```bash
-tagup smart-key                # paste an Anthropic API key; saved to ~/.config/tagup/anthropic-key (0600)
-tagup configure --smart on     # --smart-timeout 1-10 to change the cap
+tagup smart-key                # paste an Anthropic API key; it's stored in your login keychain
+tagup configure --smart on
 ```
 
-Costs: about a second on the actions it checks. Shell commands that don't stop stay instant. Each check is a fraction of a cent. The action (tool name, input, current page URL) and your latest request are sent to the Anthropic API, and nothing else is.
+Each check sends the tool name, its input, the current page URL and your latest request to the Anthropic API. It usually adds about a second and costs a small fraction of a cent.
 
-## 📜 Audit
+## The menu bar app
 
-```bash
-tagup log            # recent decisions
-tagup log --system   # from the macOS unified log (subsystem "tagup")
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/panel-dark.png">
+    <img src="docs/screenshots/panel-light.png" alt="The tagup menu bar panel: guarding status, today's approved, held and blocked stops, and the latest actions Claude asked for" width="348">
+  </picture>
+</p>
 
-Or open the menu bar app's **Activity** tab.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/activity-dark.png">
+    <img src="docs/screenshots/activity-light.png" alt="tagup Activity tab: stops by day, top categories, and a searchable timeline of every action tagup stopped" width="820">
+  </picture>
+</p>
 
-## 🛡️ Threat model, honestly
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/rules-dark.png" alt="tagup Rules tab: presets and an Allow, Touch, Always or Deny control for each kind of action"></td>
+    <td width="50%"><img src="docs/screenshots/activity-detail-light.png" alt="tagup activity detail: when, category, rule, tool and Claude session for one stop"></td>
+  </tr>
+  <tr>
+    <td align="center">Rules: a preset, then each kind of action</td>
+    <td align="center">Details: what Claude tried and which rule applied</td>
+  </tr>
+</table>
 
-| Attempt (code running as you, not admin) | |
+The panel shows today's stops and the latest actions. The dashboard has a searchable activity timeline (filter by outcome, category or Claude session, and export to CSV or JSON), your rules, and settings. The panel's **System** shortcut opens the macOS privacy settings (Accessibility, Screen Recording, Automation), where you can turn Claude's access off entirely.
+
+## Limits
+
+tagup is a tripwire for actions you want to see first, not a sandbox. It recognizes the common forms of each kind of action, and it doesn't follow everything a command can go on to do. Known gaps:
+
+- **Indirect execution.** Work done through an interpreter or another program isn't recognized: `python -c`, `node -e`, a script file, `make`, `find -exec`, or a command assembled from variables. If you need containment, run Claude Code in a sandbox or VM, with tagup on top.
+- **Other managed settings.** A Claude Code configuration profile or server-managed settings take priority over `managed-settings.json`, and Claude Code then skips tagup's hook without a warning.
+- **Older Claude Code.** Before 2.1.295, Claude Code lets an action through if the hook crashes or times out.
+- **Grace windows.** A `touch` approval covers that category in that session until the window ends. Use `touch-always` where that matters.
+- **Admin rights.** Anything running as root can change tagup, and so can a modified Claude Code or a tool run outside Claude Code.
+- **Other Claude apps.** The Claude desktop app's chat, Cowork and the Chrome extension's side panel don't run Claude Code hooks. tagup covers Claude Code in the terminal, the desktop app's Code tab and IDE extensions.
+
+What it holds up against, from code running as you without admin rights:
+
+| Attempt | Result |
 |---|---|
-| Edit or remove the hook, policy or binary | ✅ blocked (root-owned) |
-| `disableAllHooks` in user or project settings | ✅ blocked (managed hooks) |
-| `DYLD_INSERT_LIBRARIES` injection, debugger attach | ✅ blocked (hardened runtime) |
-| Let the prompt time out, kill the gate, break the policy file | ✅ blocked (refuses at 90 s, signals block, broken policy means strict) |
-| Talk the AI check into allowing something | ✅ blocked (it can only add stops) |
-| Forge a grace-window approval | ⚠️ possible; use `touch-always` where it matters |
-| Run a patched Claude Code, or skip Claude entirely | ❌ out of scope for a hook |
-| Admin or root | ❌ can change anything |
+| Edit or remove the hook, policy or binary | Blocked: root-owned |
+| `disableAllHooks` in user or project settings | Blocked: managed hooks can't be turned off there |
+| `DYLD_INSERT_LIBRARIES` injection or attaching a debugger | Blocked: hardened runtime |
+| Let the prompt time out, kill the hook, or corrupt the policy | Blocked: 90-second timeout, signals block, a broken policy means strict |
+| Talk the AI check into allowing something | Blocked: it can only add stops |
 
-**Covered:** Claude Code in the terminal, the desktop app's Code tab, and IDE extensions.
-**Not covered:** desktop app chat, Cowork, and the Chrome extension's own side panel. For those, use the macOS hard lock above.
-
-`tagup` is a seatbelt, not a sandbox. Pair it with one if you need containment.
-
-## ❓ FAQ
-
-<details>
-<summary><b>How do I stop Claude Code from pushing to git without asking?</b></summary>
-
-Install tagup. `git_push` is on in every preset, and asks every time.
-</details>
-
-<details>
-<summary><b>How do I stop Claude Code from deleting my files?</b></summary>
-
-`destructive_shell` is on in Balanced and Strict. Every `rm -rf`, `git clean`, `reset --hard` and similar command waits for your fingerprint, and the dialog says how many files it would delete.
-</details>
-
-<details>
-<summary><b>How do I stop Claude Code from reading my .env or API keys?</b></summary>
-
-`secrets` is on in Balanced and Strict. It covers reads as well as writes: Claude's Read tool, `cat .env`, SSH and cloud credentials, and keychain access.
-</details>
-
-<details>
-<summary><b>I told it not to in CLAUDE.md. Why didn't that stop it?</b></summary>
-
-CLAUDE.md is an instruction to the model, not a rule anything enforces. The model can misread it, forget it in a long session, or decide it doesn't apply. A hook runs outside the model, so it can't talk its way past one.
-</details>
+## FAQ
 
 <details>
 <summary><b>Doesn't Claude Code already ask for permission?</b></summary>
 
-It does, and you should keep those prompts. But clicking "allow" becomes a reflex, allowlists grow, and a stray rule can let a push straight through. tagup sits on top of that: a short list of actions you've picked, each needing a fingerprint, which is harder to approve without thinking.
+It does, and you should keep those prompts. tagup adds a short list of actions that need a fingerprint, which is harder to approve on reflex than a click.
 </details>
 
 <details>
-<summary><b>Does it still work with <code>--dangerously-skip-permissions</code>?</b></summary>
+<summary><b>I wrote a rule in CLAUDE.md. Why isn't that enough?</b></summary>
 
-Yes. Skip-permissions turns off Claude Code's own prompts, but PreToolUse hooks still run, and the managed hook can't be removed from user settings.
+CLAUDE.md is guidance for the model, not something enforced. A hook runs outside the model.
 </details>
 
 <details>
-<summary><b>Will it stop Claude from sending emails or Slack messages?</b></summary>
+<summary><b>Does it work with <code>--dangerously-skip-permissions</code>?</b></summary>
 
-Yes, for connector (MCP) tools that send, reply, post, forward or create invites, under `send_message`. Data sent another way, like `curl` to a webhook, is caught by `data_leaving`.
+That flag skips Claude Code's own permission prompts. Claude Code still runs hooks in that mode (it reports the mode to hooks as `bypassPermissions`), and the managed hook can't be removed from user settings.
 </details>
 
 <details>
-<summary><b>Does it work in the Claude desktop app chat, Cowork or the Chrome side panel?</b></summary>
+<summary><b>Does it slow Claude down?</b></summary>
 
-No. Those don't run Claude Code hooks on your Mac. tagup covers Claude Code in the terminal, the desktop app's Code tab and IDE extensions. For the others, the menu bar's **Hard lock in macOS** shortcuts take you to the privacy settings where you can switch Claude's access off.
+An action that doesn't stop adds about 10 ms. With the AI check on, the actions it checks take about a second longer.
 </details>
 
 <details>
-<summary><b>Linux? Windows? Macs without Touch ID?</b></summary>
+<summary><b>Linux, Windows, or Macs without Touch ID?</b></summary>
 
-No. tagup needs macOS 13+ and Touch ID, built in or on a Magic Keyboard. Without Touch ID, gated actions are blocked rather than allowed.
+No. Without Touch ID, actions that need a stop are blocked.
 </details>
 
-<details>
-<summary><b>How is this different from touchid-agent-guard, claude-code-safety-net or a sandbox?</b></summary>
+## Related projects
 
-- **[touchid-agent-guard](https://github.com/nipun-arora/touchid-agent-guard)** guards file writes outside your workspace. It's a Python hook installed per user, with password fallback on by default. tagup is root-owned and biometrics only, and it covers pushes, deploys, installs, secrets, messages, money, browser and desktop control.
-- **[claude-code-safety-net](https://github.com/kenryu42/claude-code-safety-net)** and **[git-safe](https://dev.to/boucle2026/git-safe-stop-claude-code-from-force-pushing-your-branch-115f)** block risky patterns outright. tagup lets the action through when you approve it.
-- **A sandbox** like [Agent Safehouse](https://github.com/eugene1g/agent-safehouse) limits what Claude *can* touch. tagup stops what it *does* without you. Use both.
-</details>
+- [touchid-agent-guard](https://github.com/nipun-arora/touchid-agent-guard): Touch ID confirmation for AI coding agents on macOS.
+- [cc-safety-net](https://github.com/kenryu42/cc-safety-net): blocks destructive Git and file system commands, and attempts to read sensitive files, for many coding agents.
+- [Agent Safehouse](https://github.com/eugene1g/agent-safehouse): sandboxes local AI agents so they can read and write only what they need.
 
-<details>
-<summary><b>Will it slow Claude down?</b></summary>
-
-Barely. An action that doesn't need a stop passes in about 50 ms, and nothing leaves your Mac. With the AI check on, the actions it checks take about a second longer.
-</details>
-
-## 🧪 Build and test
+## Development
 
 ```bash
-./scripts/build.sh                     # build/tagup.app, universal, hardened runtime (fails without it)
-./scripts/test.sh                      # unit tests, works with only the Command Line Tools
-./scripts/make-icon.sh                 # regenerate the app icon after editing assets/icon.svg
-tagup ui-snapshot --demo <folder>      # render the app's screens with made-up data
+./scripts/build.sh          # build/tagup.app: universal, hardened runtime
+./scripts/test.sh           # unit tests (works with only the Command Line Tools)
+./scripts/screenshots.sh    # render the app's screens with sample data
 ```
 
-## 🧹 Uninstall
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+
+## Uninstall
 
 ```bash
-./uninstall.sh        # keeps your policy file
+./uninstall.sh    # keeps your policy file; removes the AI check's key from your keychain
 ```
 
-## 🔐 Security
+## Security
 
-Found a way around tagup? Please report it privately; see [SECURITY.md](SECURITY.md).
+Please report a way around tagup privately. See [SECURITY.md](SECURITY.md).
 
-MIT · Not affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.
+MIT License. Not affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.

@@ -2,12 +2,12 @@ import Foundation
 import os
 
 /// Records every tagup decision in two places:
-/// - the macOS unified log (subsystem `tagup`), which code running
+/// - the macOS unified log (subsystem `Identity.id`), which code running
 ///   as the user can't edit or erase: the trustworthy record;
 /// - a JSON-lines file under ~/Library/Logs for easy reading with
 ///   `tagup log`. That file is convenient, not tamper-proof.
 public enum Audit {
-    public static let subsystem = "tagup"
+    public static let subsystem = Identity.id
     static let logger = Logger(subsystem: subsystem, category: "decision")
     static let tamperLogger = Logger(subsystem: subsystem, category: "tamper")
 

@@ -1,0 +1,20 @@
+# Changelog
+
+Notable changes to tagup. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.8.0] - 2026-12-04
+
+First public release.
+
+### Added
+
+- A Claude Code PreToolUse hook that asks for Touch ID before the kinds of action you choose, installed root-owned in Claude Code's managed settings and set to block if it fails.
+- 18 categories of action, three presets (relaxed, balanced, strict), four modes (allow, touch, touch-always, deny), and custom rules.
+- A count of what an action will change in the Touch ID dialog: files and bytes, uncommitted files, rows, recipients or commits.
+- An optional AI check that can add stops, writes the dialog's summary, and flags actions that don't match your latest request. Its API key is kept in your login keychain.
+- A menu bar app with an activity timeline, rules and settings.
+- `tagup status`, which checks that Claude Code will run the hook: where it's installed, whether it blocks on failure, configuration profiles, the Claude Code version, and when the hook last ran.
+
+[0.8.0]: https://github.com/acseguin21/tagup/releases/tag/v0.8.0

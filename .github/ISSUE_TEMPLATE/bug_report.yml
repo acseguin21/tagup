@@ -1,0 +1,28 @@
+name: Bug or false stop
+description: Something didn't work, or tagup stopped an action it shouldn't have.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If tagup let through an action it should have stopped, please report it privately instead. See SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: action
+    attributes:
+      label: The action
+      description: For a stop, the tool and the command or input. Remove anything private.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: The output of `tagup version` and `claude --version`, and your macOS version.
+    validations:
+      required: true

@@ -4,7 +4,8 @@ ObjC.import('Foundation');
 
 function run(argv) {
   const [path, action, command, matcher] = argv;
-  const MARKS = ['claude-touchid-gate', 'claude-checkpoint', 'tagup'];
+  // tagup's own entry: a command that runs `…/tagup hook`.
+  const isTagup = h => /(^|\/)tagup hook$/.test((h.command || '').trim());
 
   let settings = {};
   const fm = $.NSFileManager.defaultManager;
@@ -17,7 +18,7 @@ function run(argv) {
   settings.hooks = settings.hooks || {};
   const pre = (settings.hooks.PreToolUse || [])
     .map(entry => Object.assign({}, entry, {
-      hooks: (entry.hooks || []).filter(h => !MARKS.some(m => (h.command || '').includes(m))),
+      hooks: (entry.hooks || []).filter(h => !isTagup(h)),
     }))
     .filter(entry => entry.hooks.length > 0);
 

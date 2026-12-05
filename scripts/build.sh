@@ -7,18 +7,24 @@
 # processes running as the same user can't attach a debugger to it.
 # Compiles with swiftc directly (one module) so it works with only the Command
 # Line Tools. `swift build` / scripts/test.sh use Package.swift.
+#
+# SNAPSHOTS=1 builds build/snapshots/tagup.app with the demo data and the
+# `ui-snapshot` command (see scripts/screenshots.sh). Release builds leave them out.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/build"
+FLAGS=()
+if [ "${SNAPSHOTS:-0}" = 1 ]; then OUT="$ROOT/build/snapshots"; FLAGS=(-D TAGUP_SNAPSHOTS); fi
 APP="$OUT/tagup.app"
 BIN="$APP/Contents/MacOS/tagup"
 VERSION="$(sed -n 's/^let version = "\(.*\)"/\1/p' "$ROOT/Sources/tagup/main.swift")"
+BUNDLE_ID="$(sed -n 's/.*static let id = "\(.*\)"/\1/p' "$ROOT/Sources/TagupCore/Identity.swift")"
 SOURCES=("$ROOT"/Sources/TagupCore/*.swift "$ROOT"/Sources/tagup/*.swift)
 
 rm -rf -- "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 for arch in arm64 x86_64; do
-  swiftc -O -swift-version 5 -module-name tagup \
+  swiftc -O -swift-version 5 -module-name tagup ${FLAGS[@]+"${FLAGS[@]}"} \
     -target "$arch-apple-macos13" "${SOURCES[@]}" -o "$OUT/tagup-$arch"
 done
 lipo -create "$OUT/tagup-arm64" "$OUT/tagup-x86_64" -output "$BIN"
@@ -30,7 +36,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>dev.tagup.tagup</string>
+  <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
   <key>CFBundleName</key><string>tagup</string>
   <key>CFBundleDisplayName</key><string>tagup</string>
   <key>CFBundleExecutable</key><string>tagup</string>

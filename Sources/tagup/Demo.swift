@@ -1,6 +1,8 @@
 // Made-up activity for `tagup ui-snapshot --demo`, so screenshots for the
 // README show a realistic week without anyone's real log.
 
+#if TAGUP_SNAPSHOTS
+
 #if canImport(TagupCore)
 import TagupCore
 #endif
@@ -141,3 +143,4 @@ struct DialogMock: View {
                   "🎯 You asked: “fix the failing migration test”"],
         footnote: "🤖 Sends the whole database dump to a public paste site")
 }
+#endif

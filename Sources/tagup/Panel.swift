@@ -34,11 +34,18 @@ struct PanelView: View {
                 ShieldMark(size: 34)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("tagup").font(.system(size: 15, weight: .semibold))
-                    if store.hooked {
+                    if store.guarding {
                         HStack(spacing: 6) {
                             LiveDot()
                             Text("Guarding Claude Code").font(.system(size: 12)).foregroundStyle(.secondary)
                         }
+                    } else if store.hooked {
+                        Button { actions.openDashboard(.settings, nil) } label: {
+                            Label("Check the hook setup", systemImage: "exclamationmark.triangle.fill")
+                                .font(.system(size: 12)).foregroundStyle(Theme.held)
+                        }
+                        .buttonStyle(.plain)
+                        .help(store.hook.warnings.joined(separator: "\n\n"))
                     } else {
                         Label("Hook not installed. Run ./install.sh", systemImage: "exclamationmark.triangle.fill")
                             .font(.system(size: 12)).foregroundStyle(Theme.held)
@@ -85,7 +92,7 @@ struct PanelView: View {
     private var aiItems: [PillMenuItem] {
         let on = store.policy.smart.enabled
         var out: [PillMenuItem] = []
-        if on || Judge.apiKey() != nil {
+        if on || settings.hasKey {
             out.append(PillMenuItem(title: on ? "Turn AI check off" : "Turn AI check on", enabled: !settings.busy) {
                 settings.reloadIfClean()
                 settings.policy.smart.enabled = !on

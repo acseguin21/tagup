@@ -85,8 +85,7 @@ final class MenuBarController: NSObject {
             openDashboard: { [weak self] tab, id in self?.openDashboard(tab, select: id) },
             testStop: { done in
                 DispatchQueue.global().async {
-                    let r = TouchID.ask(reason: "show you what a stop looks like\n\n⚾ tag up · this is only a test",
-                                        allowPassword: false, timeout: 30)
+                    let r = TouchID.ask(reason: testPromptReason, allowPassword: false, timeout: 30)
                     DispatchQueue.main.async { done(r) }
                 }
             },
@@ -102,13 +101,13 @@ final class MenuBarController: NSObject {
     private var iconState: IconState {
         if store.pending { return .pending }
         if let a = store.lastAlert, Date().timeIntervalSince(a) < 4 { return .alert }
-        if !store.hooked { return .unprotected }
+        if !store.guarding { return .unprotected }
         return .guarding
     }
 
     /// Calm fingerprint while guarding, indigo pulse while a Touch ID prompt waits,
     /// a red flash when something was held or blocked, an orange warning when the
-    /// hook isn't installed.
+    /// hook isn't installed or its setup needs attention.
     private func updateIcon() {
         guard let b = item.button else { return }
         let state = iconState
@@ -117,7 +116,9 @@ final class MenuBarController: NSObject {
         case .guarding: (name, color, tip) = ("touchid", nil, "tagup · guarding Claude Code")
         case .pending: (name, color, tip) = ("touchid", Theme.nsAccent, "tagup · waiting for your Touch ID")
         case .alert: (name, color, tip) = ("xmark.shield.fill", .systemRed, "tagup · just stopped an action")
-        case .unprotected: (name, color, tip) = ("exclamationmark.shield.fill", .systemOrange, "tagup · hook not installed")
+        case .unprotected:
+            (name, color, tip) = ("exclamationmark.shield.fill", .systemOrange,
+                                  store.hooked ? "tagup · check the hook setup" : "tagup · hook not installed")
         }
         var image = NSImage(systemSymbolName: name, accessibilityDescription: tip)
         if let color {
@@ -351,8 +352,8 @@ final class SettingsModel: ObservableObject {
 
     func setKey() {
         let alert = NSAlert()
-        alert.messageText = "Anthropic API key for smart mode"
-        alert.informativeText = "Saved to ~/.config/tagup/anthropic-key, readable only by you."
+        alert.messageText = "Anthropic API key for the AI check"
+        alert.informativeText = "Saved in your login keychain."
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
         field.placeholderString = "sk-ant-…"
         alert.accessoryView = field
