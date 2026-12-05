@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="tagup">
+  <!-- tagup: home plate (touch base before you advance) with fingerprint ridges, on the indigo tile -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8C73FF"/>
+      <stop offset="1" stop-color="#4A38DB"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#tile)"/>
+  <path d="M12 11 H52 V35 L32 55 L12 35 Z" fill="#FFFFFF" fill-opacity="0.18" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2" stroke-linejoin="round"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" transform="translate(32 31) scale(1.18) translate(-32 -31)">
+    <path d="M29 34 V28.5 A3 3 0 0 1 35 28.5 V31"/>
+    <path d="M25 32 V28.5 A7 7 0 0 1 39 28.5 V36"/>
+    <path d="M21 30 V28.5 A11 11 0 0 1 43 28.5 V33"/>
+    <path d="M35 36.5 V40"/>
+    <path d="M25 36 L27 40"/>
+  </g>
+</svg>
