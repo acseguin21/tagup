@@ -4,14 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
 
 permissions:
   contents: read
 
 jobs:
   analyze:
-    # Code scanning needs a public repository (or GitHub Advanced Security).
-    if: ${{ !github.event.repository.private }}
     runs-on: macos-15
     timeout-minutes: 30
     permissions:
