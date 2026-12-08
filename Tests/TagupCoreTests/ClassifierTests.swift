@@ -15,6 +15,8 @@ struct ShellTests {
         "npm install", "gh pr view 12", "gh api repos/a/b", "cat README.md", "swift test",
         "rm file.txt", "git checkout main", "pip list", "brew list", "kubectl get pods",
         "terraform plan", "aws s3 ls", "docker build .", "echo hello",
+        "echo '{}' | python3 -m json.tool", "cat x.json | python3 -c 'import json,sys'",
+        "ps aux | grep zsh", "ls | shasum", "make || sh fallback.sh", "echo $SHELL",
     ])
     func ordinaryCommandsPassThrough(cmd: String) {
         #expect(cats("Bash", bash(cmd)).isEmpty, "\(cmd)")
@@ -38,6 +40,9 @@ struct ShellTests {
         "git push --force", "git push -f origin main", "git clean -fdx", "git branch -D old",
         "sudo launchctl list", "dd if=/dev/zero of=/dev/disk2", "diskutil eraseDisk APFS x disk2",
         "find . -name '*.log' -delete", "sqlite3 db \"DROP TABLE users\"", "chmod -R 777 /",
+        "echo cm0gLXJmIGp1bms= | base64 -d | sh", "base64 -d <<< cm0= | bash", "cat x | /bin/zsh",
+        "printf 'rm -rf x' | sudo sh", "bash <(cat x)", "source <(echo x)", "eval \"$(echo rm -rf x)\"",
+        "echo 'import os' | python3", "cat x.js | node -",
     ])
     func destructive(cmd: String) { #expect(cats("Bash", bash(cmd)).contains(.destructiveShell), "\(cmd)") }
 

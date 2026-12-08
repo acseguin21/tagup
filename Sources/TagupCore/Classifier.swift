@@ -109,6 +109,17 @@ public enum Classifier {
         #"\bfind\b[^;&|\n]*\s-delete\b"#,
         #"\bxargs\b[^;&|\n]*\brm\b"#,
         #">\s*/dev/(disk|rdisk)"#,
+    ] + generatedCodePatterns
+
+    /// Code a shell or interpreter runs without it appearing in the command itself:
+    /// anything piped into a shell (`base64 -d | sh`), a shell reading a process
+    /// substitution, `eval` of a command substitution, or code piped into an interpreter.
+    static let generatedCodePatterns = [
+        #"(?<![|>])\|(?![|&])\s*(sudo\s+)?(env\s+)?(/[\w/.-]*/)?(ba|z|da|fi|k)?sh\b"#,
+        #"\b(ba|z|da|fi|k)?sh\s+(-\w+\s+)*<\("#,
+        #"(^|[;&|(]\s*)(source|\.)\s+<\("#,
+        #"\beval\s+["']?(\$\(|`)"#,
+        #"(?<![|>])\|(?![|&])\s*(sudo\s+)?(python3?|node|perl|ruby|php|osascript)(\s+-)?\s*($|[;&|)\n])"#,
     ]
 
     static let deployPatterns = [

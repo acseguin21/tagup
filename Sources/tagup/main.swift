@@ -11,7 +11,7 @@ import TagupCore
 #endif
 import Foundation
 
-let version = "0.8.0"
+let version = "0.8.1"
 let installedBinary = "/usr/local/libexec/tagup.app/Contents/MacOS/tagup"
 
 // MARK: - Tamper guards (before anything else)

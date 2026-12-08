@@ -92,6 +92,9 @@ public enum PromptText {
                 if Classifier.matches(cmd, #"\b(rm|rmdir|unlink|shred)\b|find\b.*-delete|git\s+clean"#) { return "delete files" }
                 if Classifier.matches(cmd, #"reset\s+--hard|push\b.*(-f\b|--force)"#) { return "rewrite git history" }
                 if Classifier.matches(cmd, #"drop\s+(table|database)|truncate\s"#) { return "drop data" }
+                if Classifier.generatedCodePatterns.contains(where: { Classifier.matches(cmd, $0) }) {
+                    return "run code that isn't shown in the command"
+                }
                 return "run a destructive command"
             }
             if cats.contains(.deploy) {

@@ -4,6 +4,12 @@ Notable changes to tagup. The format follows [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-07
+
+### Fixed
+
+- Code that doesn't appear in the command itself now counts as a destructive command: anything piped into a shell (`base64 -d | sh`), a shell reading a process substitution (`bash <(…)`), `eval "$(…)"`, and code piped into an interpreter (`… | python3`). The dialog says Claude wants to "run code that isn't shown in the command".
+
 ## [0.8.0] - 2026-12-04
 
 First public release.
@@ -17,4 +23,5 @@ First public release.
 - A menu bar app with an activity timeline, rules and settings.
 - `tagup status`, which checks that Claude Code will run the hook: where it's installed, whether it blocks on failure, configuration profiles, the Claude Code version, and when the hook last ran.
 
+[0.8.1]: https://github.com/acseguin21/tagup/releases/tag/v0.8.1
 [0.8.0]: https://github.com/acseguin21/tagup/releases/tag/v0.8.0
