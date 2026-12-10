@@ -9,6 +9,8 @@
 #   --preset relaxed|balanced|strict starting policy (default: balanced). An existing policy is kept
 #                                    unless you pass --preset.
 #   --no-menubar                     don't start the menu bar app at login
+#   --codex                          also guard Codex (ChatGPT desktop app, Codex CLI): a managed hook
+#                                    in /etc/codex/requirements.toml, or ~/.codex/hooks.json with --user
 #
 # Afterwards, adjust it any time with:  tagup configure
 set -euo pipefail
@@ -17,13 +19,15 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 MODE=system
 PRESET=""
 MENUBAR=1
+CODEX=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --user) MODE=user ;;
     --no-menubar) MENUBAR=0 ;;
+    --codex) CODEX=1 ;;
     --preset) PRESET="${2:?--preset needs relaxed, balanced or strict}"; shift ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 1 ;;
   esac
   shift
@@ -42,6 +46,7 @@ if [ "$MODE" = system ]; then
   SETTINGS="/Library/Application Support/ClaudeCode/managed-settings.json"
   POLICY="/Library/Application Support/tagup/policy.json"
   LINK=/usr/local/bin/tagup
+  CODEX_FILE=/etc/codex/requirements.toml
   SUDO=sudo
   echo "==> System install (you'll be asked for your admin password)"
 else
@@ -49,6 +54,7 @@ else
   SETTINGS="$HOME/.claude/settings.json"
   POLICY="$HOME/.config/tagup/policy.json"
   LINK="$HOME/.local/bin/tagup"
+  CODEX_FILE="${CODEX_HOME:-$HOME/.codex}/hooks.json"
   SUDO=""
   echo "==> User install"
 fi
@@ -56,8 +62,22 @@ fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-# 1. App bundle (a background app, so the Touch ID dialog shows tagup's icon)
 BIN_DST="$APP_DST/Contents/MacOS/tagup"
+
+# 0. With --codex, merge Codex's file first: if it can't be merged, stop before
+#    anything is installed.
+if [ "$CODEX" = 1 ]; then
+  if [ "$MODE" = system ]; then
+    osascript -l JavaScript "$HERE/scripts/merge-codex-requirements.js" "$CODEX_FILE" add \
+      "$BIN_DST hook --agent codex" > "$TMP/codex" 2> "$TMP/codex.err" \
+      || { sed 's/^.*Error: /    error    -> /' "$TMP/codex.err" >&2; exit 1; }
+  else
+    osascript -l JavaScript "$HERE/scripts/merge-settings.js" "$CODEX_FILE" add \
+      "$BIN_DST hook --agent codex" '.*' codex > "$TMP/codex"
+  fi
+fi
+
+# 1. App bundle (a background app, so the Touch ID dialog shows tagup's icon)
 $SUDO mkdir -p "$(dirname "$APP_DST")" "$(dirname "$SETTINGS")" "$(dirname "$POLICY")" "$(dirname "$LINK")"
 $SUDO rm -rf -- "$APP_DST"
 $SUDO ditto "$APP_SRC" "$APP_DST"
@@ -100,6 +120,27 @@ echo "    hook     -> $SETTINGS"
 # from it, or a Claude Code too old to block when the hook fails.
 "$BIN_DST" warnings | while IFS= read -r w; do echo "    warning  -> $w"; done
 
+# 3b. Codex hook (--codex), merged into $TMP/codex before step 1. Same binary and policy;
+#     `--agent codex` changes the dialog's wording and reads apply_patch edits.
+if [ "$CODEX" = 1 ]; then
+  $SUDO mkdir -p "$(dirname "$CODEX_FILE")"
+  if $SUDO test -f "$CODEX_FILE"; then
+    BACKUP="$CODEX_FILE.bak.$(date +%Y%m%d%H%M%S)"
+    $SUDO cp -p "$CODEX_FILE" "$BACKUP"
+    echo "    backup   -> $BACKUP"
+  fi
+  if [ "$MODE" = system ]; then
+    sudo install -o root -g wheel -m 644 "$TMP/codex" "$CODEX_FILE"
+  else
+    install -m 600 "$TMP/codex" "$CODEX_FILE"
+    echo "    note     -> Codex asks you to trust user hooks: run /hooks in Codex and approve tagup's"
+  fi
+  echo "    codex    -> $CODEX_FILE"
+  echo "    warning  -> Codex lets an action through if the hook crashes or times out (see docs/codex.md)"
+elif command -v codex >/dev/null 2>&1 || [ -d /Applications/ChatGPT.app ]; then
+  echo "    codex    -> not guarded. Run again with --codex to stop Codex (ChatGPT) too"
+fi
+
 # 4. Menu bar app, started at login for you (not root). Quitting it never turns
 #    protection off: the hook above is what stops Claude.
 LABEL=io.github.acseguin21.tagup.menubar
@@ -129,5 +170,6 @@ fi
 
 echo
 echo "Done. Quit and reopen Claude (and any Claude Code terminals) so they load the new hook."
+if [ "$CODEX" = 1 ]; then echo "Restart Codex and the ChatGPT app too."; fi
 echo "Then run any command in Claude Code, and check that 'tagup status' shows a recent hook run."
 echo "Change what stops any time with 'tagup configure' or the menu bar icon."

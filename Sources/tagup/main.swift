@@ -62,7 +62,7 @@ func usage() {
       tagup check                  is Touch ID usable right now?
       tagup test                   show one Touch ID prompt
       tagup classify               read a hook event on stdin, print the decision (no prompt)
-      tagup hook                   run as a Claude Code PreToolUse hook (reads stdin)
+      tagup hook [--agent codex]   run as a Claude Code (or Codex) PreToolUse hook (reads stdin)
 
     MODES      allow | touch | touch-always | deny
     CATEGORIES \(ActionCategory.allCases.filter { $0 != .custom }.map(\.rawValue).joined(separator: ", "))
@@ -136,7 +136,7 @@ func runHook(classifyOnly: Bool) -> Never {
     }
     let summary = d.classification.summary
     func reasonText() -> String {
-        "confirm Claude can " + PromptText.reason(for: d, tool: ev.tool, input: ev.input, cwd: ev.cwd, page: page,
+        "confirm \(Agent.current.displayName) can " + PromptText.reason(for: d, tool: ev.tool, input: ev.input, cwd: ev.cwd, page: page,
                                                   request: request)
     }
 
@@ -483,6 +483,13 @@ func configure(_ args: [String]) {
 var args = Array(CommandLine.arguments.dropFirst())
 // Opened as an app (Finder, login item, `open`), with no arguments and no terminal: the menu bar.
 let cmd = args.isEmpty ? (isatty(0) == 0 && isatty(1) == 0 ? "menubar" : "help") : args.removeFirst()
+
+if cmd == "hook" || cmd == "classify" {
+    guard let agent = Agent.from(arguments: args) else {
+        block("unknown --agent (expected \(Agent.allCases.map(\.rawValue).joined(separator: " or "))); blocking to be safe")
+    }
+    Agent.current = agent
+}
 
 switch cmd {
 case "hook": runHook(classifyOnly: false)
