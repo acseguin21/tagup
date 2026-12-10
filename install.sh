@@ -137,6 +137,7 @@ if [ "$CODEX" = 1 ]; then
   fi
   echo "    codex    -> $CODEX_FILE"
   echo "    warning  -> Codex lets an action through if the hook crashes or times out (see docs/codex.md)"
+  "$BIN_DST" warnings --codex | while IFS= read -r w; do echo "    warning  -> $w"; done
 elif command -v codex >/dev/null 2>&1 || [ -d /Applications/ChatGPT.app ]; then
   echo "    codex    -> not guarded. Run again with --codex to stop Codex (ChatGPT) too"
 fi

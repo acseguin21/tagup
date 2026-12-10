@@ -7,6 +7,7 @@ Notable changes to tagup. The format follows [Keep a Changelog](https://keepacha
 ### Added
 
 - Early support for Codex, the agent in the ChatGPT desktop app and the Codex CLI: `tagup hook --agent codex`. It reads every file in an `apply_patch` (a deleted file counts as a destructive command), protects Codex's own setup (`~/.codex`, `/etc/codex`, `AGENTS.md`), and names Codex in the dialog. Install it with `./install.sh --codex`, which adds a managed hook to `/etc/codex/requirements.toml` (or `~/.codex/hooks.json` with `--user`); `./uninstall.sh` removes it. See [docs/codex.md](docs/codex.md).
+- `tagup status` checks the Codex hook too: where it's installed, whether hooks are pinned on, when Codex last ran it, and warnings such as hooks turned off in `~/.codex/config.toml` or a requirements file not owned by root.
 
 ## [0.8.1] - 2026-12-07
 

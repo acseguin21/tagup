@@ -135,19 +135,21 @@ public struct HookCheck: Equatable {
     // MARK: Last run
 
     /// Touched by `tagup hook` at most once a minute, so status can say when
-    /// Claude Code last ran the hook.
-    public static var heartbeat: URL {
-        Audit.file.deletingLastPathComponent().appendingPathComponent("last-hook-run")
+    /// each agent last ran the hook. Claude Code keeps the original file name.
+    public static func heartbeat(_ agent: Agent = .claude) -> URL {
+        Audit.file.deletingLastPathComponent()
+            .appendingPathComponent(agent == .claude ? "last-hook-run" : "last-hook-run-\(agent.rawValue)")
     }
 
-    public static func recordRun(now: Date = Date()) {
+    public static func recordRun(_ agent: Agent = .claude, now: Date = Date()) {
         let fm = FileManager.default
-        if let last = lastRun(), now.timeIntervalSince(last) < 60 { return }
-        try? fm.createDirectory(at: heartbeat.deletingLastPathComponent(), withIntermediateDirectories: true)
-        _ = fm.createFile(atPath: heartbeat.path, contents: nil)
+        if let last = lastRun(agent), now.timeIntervalSince(last) < 60 { return }
+        let url = heartbeat(agent)
+        try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        _ = fm.createFile(atPath: url.path, contents: nil)
     }
 
-    public static func lastRun() -> Date? {
-        (try? FileManager.default.attributesOfItem(atPath: heartbeat.path))?[.modificationDate] as? Date
+    public static func lastRun(_ agent: Agent = .claude) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: heartbeat(agent).path))?[.modificationDate] as? Date
     }
 }

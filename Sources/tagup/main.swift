@@ -89,7 +89,7 @@ func describeSource(_ s: Policy.Source) -> String {
 // MARK: - hook
 
 func runHook(classifyOnly: Bool) -> Never {
-    if !classifyOnly { HookCheck.recordRun() }
+    if !classifyOnly { HookCheck.recordRun(Agent.current) }
     let ev = readHookEvent()
     let (policy, source) = Policy.load()
     if case .builtIn(let why) = source, why.contains("unreadable") { Audit.tamper(why) }
@@ -292,11 +292,36 @@ func status() {
     row("Last hook run", HookCheck.lastRun().map(ago) ?? "not yet")
     row("Claude Code", claude.flatMap(HookCheck.version(from:)) ?? "no claude command found")
 
+    // Codex: shown once it's installed or tagup's hook is set up for it.
+    let codexVersion = CodexHookCheck.codexVersion()
+    let codex = CodexHookCheck.current()
+    if codex.isInstalled || codexVersion != nil {
+        switch codex.install {
+        case .managed:
+            row("Codex hook", "in \(CodexHookCheck.requirementsPath)"
+                + (ownerRoot(CodexHookCheck.requirementsPath) ? ", root-owned" : ", NOT root-owned")
+                + (codex.hooksPinned ? ", hooks pinned on" : "")
+                + ", lets the action through if the hook fails")
+        case .userHooks:
+            row("Codex hook", "in your hooks only (\(CodexHookCheck.userHooksPath))")
+        case .missing:
+            row("Codex hook", "not installed. Run ./install.sh --codex")
+        }
+        if codex.isInstalled { row("Last Codex run", HookCheck.lastRun(.codex).map(ago) ?? "not yet") }
+        row("Codex", codexVersion.flatMap(HookCheck.version(from:)) ?? "no codex command found")
+    }
+
     let (ok, why) = TouchID.available()
     row("Touch ID", ok ? "available" : "NOT available (\(why ?? "?"))")
-    if !check.warnings.isEmpty {
+    var warnings = check.warnings
+    if codex.install == .managed, !ownerRoot(CodexHookCheck.requirementsPath) {
+        warnings.append("\(CodexHookCheck.requirementsPath) isn't owned by root, so it can be edited "
+            + "without your admin password. Run ./install.sh --codex again.")
+    }
+    warnings += codex.warnings
+    if !warnings.isEmpty {
         print("\nWarnings")
-        for w in check.warnings { print("  - \(w)") }
+        for w in warnings { print("  - \(w)") }
     }
     print("")
     let (p, src) = Policy.load()
@@ -304,6 +329,9 @@ func status() {
     print("")
     print("Coverage: Claude Code (terminal, desktop Code tab, IDE extensions) per action.")
     print("          Not covered: desktop app chat, Cowork, the Chrome extension side panel.")
+    if codex.isInstalled {
+        print("          Codex: shell, apply_patch and MCP tools. Not covered: web search and other hosted tools.")
+    }
     let recent = Audit.recent(5)
     if !recent.isEmpty {
         print("\nLast decisions:")
@@ -515,8 +543,12 @@ case "test":
     case .unavailable(let w): print("unavailable: \(w)"); exit(1)
     }
 case "warnings":
-    // Used by install.sh once the hook is in place.
-    for w in HookCheck.current(claudeVersion: HookCheck.claudeVersion()).warnings { print(w) }
+    // Used by install.sh once the hook is in place; --codex for the Codex hook's.
+    if args.contains("--codex") {
+        for w in CodexHookCheck.current().warnings { print(w) }
+    } else {
+        for w in HookCheck.current(claudeVersion: HookCheck.claudeVersion()).warnings { print(w) }
+    }
 case "preset-json":
     // Used by install.sh to write a starting policy.
     guard let name = args.first, let p = Preset(rawValue: name), let data = try? Policy.preset(p).encoded()

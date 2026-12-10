@@ -14,7 +14,7 @@ This installs tagup as usual and also adds a **managed** Codex hook to `/etc/cod
 
 With `--user`, the hook goes in `~/.codex/hooks.json` (or `$CODEX_HOME`) instead. Anything running as you can remove it there, and Codex asks you to trust it the first time: run `/hooks` in Codex and approve it.
 
-Restart Codex and the ChatGPT app afterwards. In the CLI, `/hooks` should list tagup's hook as managed; in the desktop app, check **Settings > Hooks**.
+Restart Codex and the ChatGPT app afterwards, then run `tagup status`: it shows where the Codex hook is installed, whether hooks are pinned on, when Codex last ran it, and any warnings (for example, hooks turned off in `~/.codex/config.toml`). In the CLI, `/hooks` should list tagup's hook as managed; in the desktop app, check **Settings > Hooks**.
 
 ### If your requirements.toml already has `[features]` or `[hooks]`
 
@@ -57,6 +57,5 @@ printf '%s\n' '{"cwd":"'"$PWD"'","tool_name":"Bash","tool_input":{"command":"git
 
 - **Codex fails open.** OpenAI's docs say a hook that errors, times out or returns malformed output lets the tool call run, and there's no `onFailure: block` equivalent. tagup still blocks with exit 2 on every path it controls (bad input, signals, denied or timed-out Touch ID), but a crash or a kill from outside lets the call through.
 - **Not every tool is hooked.** Hosted tools such as web search don't run PreToolUse hooks, and OpenAI warns that some specialized tool paths skip the default hook path. Browser and computer-use tools in the ChatGPT app have no documented tool names yet, so the `browser` and `computer_use` categories don't apply to Codex.
-- **`tagup status` checks only Claude Code.** It doesn't read `/etc/codex/requirements.toml` yet.
 - **No "off task" check yet.** The AI check reads the user's latest request from Claude Code's transcript format. Codex transcripts aren't parsed, so `off_task` never fires for Codex. Other AI-check features still work.
 - **The IDE extension is unverified.** OpenAI's docs list hooks for the ChatGPT desktop app and the CLI, but don't say whether the IDE extension runs them.
