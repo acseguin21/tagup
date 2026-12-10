@@ -22,6 +22,8 @@ tagup is a Claude Code hook that asks for your fingerprint before the kinds of a
 
 The dialog shows the exact command, Claude's own description of it (marked as Claude's), and tagup's count of what will change: files and bytes for a delete, uncommitted files for a `reset --hard`, rows for a `DELETE` with no `WHERE`, recipients for a message, commits for a push.
 
+> **Using Codex or ChatGPT?** There's an early preview: see [docs/codex.md](docs/codex.md).
+
 ## How it works
 
 - **A managed hook.** Claude Code runs `tagup hook` before every tool call. tagup checks the action against your policy, then lets it through, asks for Touch ID, or blocks it. It never approves anything itself, so Claude Code's own permission prompts still apply.
@@ -37,6 +39,7 @@ Requires macOS 13 or later, Touch ID (built in or on a Magic Keyboard), Claude C
 ```bash
 git clone https://github.com/acseguin21/tagup.git && cd tagup
 ./install.sh                  # balanced preset; --preset relaxed|strict to change
+                              # --codex to guard Codex (ChatGPT) too
 ```
 
 The installer builds tagup from source and asks for your admin password once, to install the hook and policy as root. It also starts the menu bar app at login (`--no-menubar` to skip). Restart Claude Code so new sessions load the hook, run any command in it, then check:

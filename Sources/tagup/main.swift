@@ -62,7 +62,7 @@ func usage() {
       tagup check                  is Touch ID usable right now?
       tagup test                   show one Touch ID prompt
       tagup classify               read a hook event on stdin, print the decision (no prompt)
-      tagup hook                   run as a Claude Code PreToolUse hook (reads stdin)
+      tagup hook [--agent codex]   run as a Claude Code (or Codex) PreToolUse hook (reads stdin)
 
     MODES      allow | touch | touch-always | deny
     CATEGORIES \(ActionCategory.allCases.filter { $0 != .custom }.map(\.rawValue).joined(separator: ", "))
@@ -89,7 +89,7 @@ func describeSource(_ s: Policy.Source) -> String {
 // MARK: - hook
 
 func runHook(classifyOnly: Bool) -> Never {
-    if !classifyOnly { HookCheck.recordRun() }
+    if !classifyOnly { HookCheck.recordRun(Agent.current) }
     let ev = readHookEvent()
     let (policy, source) = Policy.load()
     if case .builtIn(let why) = source, why.contains("unreadable") { Audit.tamper(why) }
@@ -136,7 +136,7 @@ func runHook(classifyOnly: Bool) -> Never {
     }
     let summary = d.classification.summary
     func reasonText() -> String {
-        "confirm Claude can " + PromptText.reason(for: d, tool: ev.tool, input: ev.input, cwd: ev.cwd, page: page,
+        "confirm \(Agent.current.displayName) can " + PromptText.reason(for: d, tool: ev.tool, input: ev.input, cwd: ev.cwd, page: page,
                                                   request: request)
     }
 
@@ -292,11 +292,36 @@ func status() {
     row("Last hook run", HookCheck.lastRun().map(ago) ?? "not yet")
     row("Claude Code", claude.flatMap(HookCheck.version(from:)) ?? "no claude command found")
 
+    // Codex: shown once it's installed or tagup's hook is set up for it.
+    let codexVersion = CodexHookCheck.codexVersion()
+    let codex = CodexHookCheck.current()
+    if codex.isInstalled || codexVersion != nil {
+        switch codex.install {
+        case .managed:
+            row("Codex hook", "in \(CodexHookCheck.requirementsPath)"
+                + (ownerRoot(CodexHookCheck.requirementsPath) ? ", root-owned" : ", NOT root-owned")
+                + (codex.hooksPinned ? ", hooks pinned on" : "")
+                + ", lets the action through if the hook fails")
+        case .userHooks:
+            row("Codex hook", "in your hooks only (\(CodexHookCheck.userHooksPath))")
+        case .missing:
+            row("Codex hook", "not installed. Run ./install.sh --codex")
+        }
+        if codex.isInstalled { row("Last Codex run", HookCheck.lastRun(.codex).map(ago) ?? "not yet") }
+        row("Codex", codexVersion.flatMap(HookCheck.version(from:)) ?? "no codex command found")
+    }
+
     let (ok, why) = TouchID.available()
     row("Touch ID", ok ? "available" : "NOT available (\(why ?? "?"))")
-    if !check.warnings.isEmpty {
+    var warnings = check.warnings
+    if codex.install == .managed, !ownerRoot(CodexHookCheck.requirementsPath) {
+        warnings.append("\(CodexHookCheck.requirementsPath) isn't owned by root, so it can be edited "
+            + "without your admin password. Run ./install.sh --codex again.")
+    }
+    warnings += codex.warnings
+    if !warnings.isEmpty {
         print("\nWarnings")
-        for w in check.warnings { print("  - \(w)") }
+        for w in warnings { print("  - \(w)") }
     }
     print("")
     let (p, src) = Policy.load()
@@ -304,6 +329,9 @@ func status() {
     print("")
     print("Coverage: Claude Code (terminal, desktop Code tab, IDE extensions) per action.")
     print("          Not covered: desktop app chat, Cowork, the Chrome extension side panel.")
+    if codex.isInstalled {
+        print("          Codex: shell, apply_patch and MCP tools. Not covered: web search and other hosted tools.")
+    }
     let recent = Audit.recent(5)
     if !recent.isEmpty {
         print("\nLast decisions:")
@@ -484,6 +512,13 @@ var args = Array(CommandLine.arguments.dropFirst())
 // Opened as an app (Finder, login item, `open`), with no arguments and no terminal: the menu bar.
 let cmd = args.isEmpty ? (isatty(0) == 0 && isatty(1) == 0 ? "menubar" : "help") : args.removeFirst()
 
+if cmd == "hook" || cmd == "classify" {
+    guard let agent = Agent.from(arguments: args) else {
+        block("unknown --agent (expected \(Agent.allCases.map(\.rawValue).joined(separator: " or "))); blocking to be safe")
+    }
+    Agent.current = agent
+}
+
 switch cmd {
 case "hook": runHook(classifyOnly: false)
 case "classify": runHook(classifyOnly: true)
@@ -508,8 +543,12 @@ case "test":
     case .unavailable(let w): print("unavailable: \(w)"); exit(1)
     }
 case "warnings":
-    // Used by install.sh once the hook is in place.
-    for w in HookCheck.current(claudeVersion: HookCheck.claudeVersion()).warnings { print(w) }
+    // Used by install.sh once the hook is in place; --codex for the Codex hook's.
+    if args.contains("--codex") {
+        for w in CodexHookCheck.current().warnings { print(w) }
+    } else {
+        for w in HookCheck.current(claudeVersion: HookCheck.claudeVersion()).warnings { print(w) }
+    }
 case "preset-json":
     // Used by install.sh to write a starting policy.
     guard let name = args.first, let p = Preset(rawValue: name), let data = try? Policy.preset(p).encoded()
