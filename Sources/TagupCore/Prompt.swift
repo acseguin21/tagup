@@ -130,7 +130,8 @@ public enum PromptText {
             if let file { return writes ? "change a secrets file (\(file))" : "read a secrets file (\(file))" }
             return "read or use your secrets"
         case .claudeSetup:
-            return file.map { "change Claude's own setup (\($0))" } ?? "change Claude's own setup"
+            let own = "change \(Agent.current.displayName)'s own setup"
+            return file.map { "\(own) (\($0))" } ?? own
         case .system:
             if let file, Classifier.matches(file, #"^\.(zsh|bash|profile|zlogin|inputrc)"#) { return "change your shell startup (\(file))" }
             if let file { return "change system settings (\(file))" }
@@ -219,7 +220,7 @@ public enum PromptText {
         // Bash calls carry `description`; browser and desktop actions carry `action_summary`.
         guard let s = str(input["description"]) ?? str(input["action_summary"]) else { return nil }
         let one = s.split(whereSeparator: \.isNewline).joined(separator: " ")
-        return "💬 Claude: “\(Classifier.clip(one, 80))”"
+        return "💬 \(Agent.current.displayName): “\(Classifier.clip(one, 80))”"
     }
 
     /// Second line: how strict this stop is, in a few words.
@@ -247,7 +248,7 @@ public enum PromptText {
         case .secrets: return "secrets"
         case .outsideProject: return "outside the project"
         case .system: return "system settings"
-        case .claudeSetup: return "Claude's own setup"
+        case .claudeSetup: return "\(Agent.current.displayName)'s own setup"
         case .database: return "database"
         case .accountData: return "your accounts' data"
         case .sharing: return "sharing"
@@ -295,7 +296,7 @@ public enum PromptText {
         let said = steps.compactMap { str($0.1["action_summary"]) ?? str($0.1["description"]) }
         guard !said.isEmpty else { return nil }
         let shown = said.prefix(2).map { "“\(Classifier.clip($0, 60))”" }.joined(separator: " → ")
-        return "💬 Claude: " + shown + (said.count > 2 ? " (+\(said.count - 2) more)" : "")
+        return "💬 \(Agent.current.displayName): " + shown + (said.count > 2 ? " (+\(said.count - 2) more)" : "")
     }
 
     /// "open amazon.com, click, type": the distinct steps of a batch, at most three.

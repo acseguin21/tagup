@@ -19,9 +19,10 @@ public enum Sensitive {
     static let systemPathPattern =
         #"(^|/)\.(zshrc|zshenv|zprofile|zlogin|bashrc|bash_profile|profile|bash_login|inputrc|config/fish/config\.fish)$|/Library/(LaunchAgents|LaunchDaemons|StartupItems)(/|$)|^/etc/|^/private/etc/|^/Library/Preferences/|(^|/)Library/Preferences/[^/]+\.plist$|^/usr/local/etc/|(^|/)\.ssh/config$|(^|/)\.gitconfig$|(^|/)\.config/git/config$"#
 
-    /// Claude's own setup and tagup's: settings, hooks, MCP servers, instructions, memory.
+    /// The agent's own setup and tagup's: settings, hooks, MCP servers, instructions,
+    /// memory. Covers Claude Code and Codex alike (~/.codex, /etc/codex, AGENTS.md).
     static let claudeSetupPathPattern =
-        #"(^|/)\.claude(/|\.json$|$)|(^|/)CLAUDE(\.local)?\.md$|(^|/)\.mcp\.json$|(^|/)Library/Application Support/(ClaudeCode|Claude|tagup)(/|$)|(^|/)\.config/tagup(/|$)|^/usr/local/(libexec/tagup\.app|bin/tagup)"#
+        #"(^|/)\.claude(/|\.json$|$)|(^|/)\.codex(/|$)|^(/private)?/etc/codex(/|$)|(^|/)AGENTS(\.override)?\.md$|(^|/)CLAUDE(\.local)?\.md$|(^|/)\.mcp\.json$|(^|/)Library/Application Support/(ClaudeCode|Claude|tagup)(/|$)|(^|/)\.config/tagup(/|$)|^/usr/local/(libexec/tagup\.app|bin/tagup)"#
 
     public static func isSecretPath(_ p: String) -> Bool { Classifier.matches(p, secretPathPattern) }
     public static func isSystemPath(_ p: String) -> Bool { Classifier.matches(p, systemPathPattern) }
@@ -65,12 +66,15 @@ public enum Sensitive {
 
     // MARK: Claude's own file tools
 
-    static let fileWriteTools: Set = ["Write", "Edit", "MultiEdit", "NotebookEdit"]
+    static let fileWriteTools: Set = ["Write", "Edit", "MultiEdit", "NotebookEdit", Agent.applyPatchTool]
     static let fileReadTools: Set = ["Read", "Grep", "Glob", "NotebookRead"]
 
     /// The paths a file tool touches.
     public static func toolPaths(tool: String, input: [String: Any]) -> [String] {
-        ["file_path", "notebook_path", "path"].compactMap { input[$0] as? String }.filter { !$0.isEmpty }
+        if tool == Agent.applyPatchTool {
+            return Agent.patchFiles(input["command"] as? String ?? "").map(\.path)
+        }
+        return ["file_path", "notebook_path", "path"].compactMap { input[$0] as? String }.filter { !$0.isEmpty }
             + (tool == "Glob" ? [input["pattern"] as? String].compactMap { $0 } : [])
     }
 
@@ -87,6 +91,11 @@ public enum Sensitive {
             if isClaudeSetupPath(p) { out.append(.claudeSetup) }
             if isSystemPath(p) { out.append(.system) }
             if isOutside(p, root: root) { out.append(.outsideProject) }
+        }
+        // A Codex patch can delete files, which Claude Code would do with rm.
+        if tool == Agent.applyPatchTool,
+           Agent.patchFiles(input["command"] as? String ?? "").contains(where: { $0.kind == .delete }) {
+            out.append(.destructiveShell)
         }
         return out
     }
@@ -119,6 +128,7 @@ public enum Sensitive {
 
     static let claudeSetupCommandPatterns = [
         #"\bclaude\s+(mcp\s+(add|add-json|add-from-claude-desktop|remove|reset-project-choices)|config\s+(set|add|remove)|plugin\s+(install|uninstall|enable|disable)|migrate-installer|update)\b"#,
+        #"\bcodex\s+(mcp\s+(add|remove)|features\s+(enable|disable)|login|logout)\b"#,
         #"\btagup\s+(configure|smart-key)\b"#,
     ]
 

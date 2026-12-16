@@ -1,11 +1,13 @@
-// Run with: osascript -l JavaScript merge-settings.js <settings.json> <add|remove> [command] [matcher]
+// Run with: osascript -l JavaScript merge-settings.js <settings.json> <add|remove> [command] [matcher] [codex]
+// Also merges Codex's hooks.json, which has the same shape; pass `codex` to leave out
+// Claude Code's onFailure field, which Codex doesn't support.
 // Prints the merged settings JSON to stdout. Never writes the file itself.
 ObjC.import('Foundation');
 
 function run(argv) {
-  const [path, action, command, matcher] = argv;
+  const [path, action, command, matcher, flavor] = argv;
   // tagup's own entry: a command that runs `…/tagup hook`.
-  const isTagup = h => /(^|\/)tagup hook$/.test((h.command || '').trim());
+  const isTagup = h => /(^|\/)tagup hook( --agent \w+)?$/.test((h.command || '').trim());
 
   let settings = {};
   const fm = $.NSFileManager.defaultManager;
@@ -25,7 +27,9 @@ function run(argv) {
   if (action === 'add') {
     pre.push({
       matcher: matcher,
-      hooks: [{ type: 'command', command: command, timeout: 120, onFailure: 'block' }],
+      hooks: [flavor === 'codex'
+        ? { type: 'command', command: command, timeout: 120, statusMessage: 'tagup: checking' }
+        : { type: 'command', command: command, timeout: 120, onFailure: 'block' }],
     });
   }
 
