@@ -14,6 +14,12 @@
 tagup is a Claude Code hook that asks for your fingerprint before the kinds of action you choose: pushing code, deleting files, deploying, reading secrets, sending messages, or controlling your browser or desktop. Everything else runs as normal.
 
 <p align="center">
+  <img src="docs/demo-tight.gif" alt="Claude tries to place a $14.99 order on a local demo checkout page. tagup asks for Touch ID, showing the amount and the money category; the user clicks Cancel and the order is not placed." width="640">
+  <br>
+  <sub>Claude tries to place an order on a <a href="demo/">local demo checkout page</a>. tagup stops it, and Cancel blocks it.</sub>
+</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dialog-delete-dark.png">
     <img src="docs/screenshots/dialog-delete-light.png" alt="The tagup Touch ID dialog asking to confirm Claude can delete files: the rm -rf command, 412 files (38 MB) to be deleted, and Claude's own description" width="444">
